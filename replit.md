@@ -1,22 +1,31 @@
 # Skip the Queue - QR Restaurant Ordering System
 
 ## Overview
-A full-stack QR-based restaurant ordering system that enables customers to scan QR codes on tables, browse digital menus, and place orders directly from their phones without waiting in line.
+A full-stack QR-based dine-in restaurant ordering system that enables customers to scan QR codes on tables, browse digital menus, and place orders directly from their phones without waiting in line.
 
 ## Features
 - **Customer Menu Interface**: Browse menu items by category, add to cart, place orders
-- **Shopping Cart**: Add, remove, update quantities, view totals
-- **Checkout Page**: Dedicated checkout flow with order summary
+- **Search & Filter**: Search for dishes, filter by Veg/Non-Veg using toggle switch
+- **Shopping Cart**: Add, remove, update quantities, view totals in INR (₹)
+- **User Authentication**: JWT-based signup/login with bcrypt password hashing
+- **Payment Options**: Razorpay integration (UPI, Cards) + Pay at Counter option
 - **Order Success Page**: Real-time order status updates (pending → preparing → served)
-- **Restaurant Dashboard**: View incoming orders, update order status, manage tables
+- **Restaurant Dashboard**: Protected owner-only access, view orders, manage tables
 - **QR Code Generation**: Generate unique QR codes for each table
 - **Theme Toggle**: Light/dark mode support
 - **Mobile-First Design**: Responsive layout optimized for phone screens
+
+## Owner Login Credentials
+- **Email**: owner@skipthequeue.com
+- **Password**: owner123
+- **Access URL**: /owner-login
 
 ## Tech Stack
 - **Frontend**: React + Vite + TypeScript
 - **Backend**: Express.js
 - **Database**: PostgreSQL with Drizzle ORM
+- **Authentication**: JWT + bcrypt
+- **Payment**: Razorpay (optional)
 - **Styling**: Tailwind CSS + shadcn/ui components
 - **State Management**: TanStack Query + React Context
 - **QR Codes**: qrcode library for generation
@@ -25,105 +34,131 @@ A full-stack QR-based restaurant ordering system that enables customers to scan 
 ```
 ├── client/
 │   ├── src/
-│   │   ├── components/       # Reusable UI components
-│   │   │   ├── bottom-nav.tsx
+│   │   ├── components/
 │   │   │   ├── cart-sheet.tsx
 │   │   │   ├── category-tabs.tsx
+│   │   │   ├── food-type-filter.tsx
 │   │   │   ├── menu-item-card.tsx
 │   │   │   ├── order-card.tsx
-│   │   │   ├── table-selector.tsx
+│   │   │   ├── promo-banner.tsx
+│   │   │   ├── search-bar.tsx
+│   │   │   ├── veg-toggle.tsx
 │   │   │   └── theme-toggle.tsx
-│   │   ├── lib/              # Contexts and utilities
+│   │   ├── lib/
+│   │   │   ├── auth-context.tsx
 │   │   │   ├── cart-context.tsx
 │   │   │   ├── theme-context.tsx
+│   │   │   ├── utils.ts (includes formatINR)
 │   │   │   └── queryClient.ts
-│   │   ├── pages/            # Page components
-│   │   │   ├── checkout.tsx      # Order checkout page
-│   │   │   ├── dashboard.tsx     # Kitchen dashboard
-│   │   │   ├── home.tsx          # Landing page
-│   │   │   ├── menu.tsx          # Menu browsing
-│   │   │   └── order-success.tsx # Order confirmation
-│   │   ├── App.tsx           # Main app with routing
-│   │   └── index.css         # Tailwind + design tokens
+│   │   ├── pages/
+│   │   │   ├── checkout.tsx
+│   │   │   ├── dashboard.tsx (owner-protected)
+│   │   │   ├── home.tsx
+│   │   │   ├── login.tsx
+│   │   │   ├── signup.tsx
+│   │   │   ├── owner-login.tsx
+│   │   │   ├── menu.tsx
+│   │   │   └── order-success.tsx
+│   │   └── App.tsx
 ├── server/
-│   ├── db.ts                 # Database connection (Drizzle + pg)
-│   ├── routes.ts             # API endpoints
-│   ├── storage.ts            # Database storage layer
-│   └── index.ts              # Express server setup
+│   ├── routes.ts (auth + owner middleware)
+│   ├── storage.ts
+│   └── db.ts
 └── shared/
-    └── schema.ts             # Drizzle schemas + TypeScript types
+    └── schema.ts
 ```
 
 ## Database Schema
+
+### users
+- `id` (serial, primary key)
+- `name` (text)
+- `email` (text, unique)
+- `password` (text, bcrypt hashed)
+- `role` (text) - "customer" | "owner"
+- `createdAt` (timestamp)
 
 ### menu_items
 - `id` (serial, primary key)
 - `name` (text)
 - `description` (text)
-- `price` (real)
+- `price` (real) - in INR
 - `category` (text)
+- `type` (text) - "veg" | "nonveg"
 - `image` (text, nullable)
-- `available` (boolean, default: true)
+- `available` (boolean)
+
+### orders
+- `id` (serial, primary key)
+- `userId` (integer, nullable)
+- `tableNumber` (integer)
+- `items` (jsonb) - Array of { menuItemId, name, price, quantity, type }
+- `status` (text) - "pending" | "preparing" | "served"
+- `total` (real)
+- `paymentMode` (text) - "online" | "cash"
+- `paymentStatus` (text) - "paid" | "pending"
+- `razorpayOrderId` (text, nullable)
+- `razorpayPaymentId` (text, nullable)
+- `customerName` (text, nullable)
+- `customerEmail` (text, nullable)
+- `createdAt` (timestamp)
 
 ### restaurant_tables
 - `id` (serial, primary key)
 - `tableNumber` (integer, unique)
-- `qrCodeId` (varchar, unique) - 8-char UUID used in QR code URLs
-- `active` (boolean, default: true)
-- `createdAt` (timestamp)
-
-### orders
-- `id` (serial, primary key)
-- `tableNumber` (integer)
-- `items` (jsonb) - Array of { menuItemId, name, price, quantity }
-- `status` (text) - "pending" | "preparing" | "served"
-- `total` (real)
+- `qrCodeId` (varchar, unique)
+- `active` (boolean)
 - `createdAt` (timestamp)
 
 ## API Endpoints
+
+### Authentication
+- `POST /api/auth/signup` - Register new user
+- `POST /api/auth/login` - Login user
+- `GET /api/auth/me` - Get current user (requires auth)
 
 ### Menu
 - `GET /api/menu` - Get all menu items
 - `GET /api/menu/:id` - Get single menu item
 
-### Orders
-- `GET /api/orders` - Get all orders (sorted by createdAt desc)
+### Orders (Protected - Owner only for list/update)
+- `GET /api/orders` - Get all orders (owner only)
 - `GET /api/orders/:id` - Get single order
-- `POST /api/orders` - Create new order
-- `PATCH /api/orders/:id` - Update order status
+- `POST /api/orders` - Create new order (requires auth)
+- `PATCH /api/orders/:id` - Update order status (owner only)
 
-### Tables
+### Payment
+- `POST /api/payment/create-order` - Create Razorpay order
+- `POST /api/payment/verify` - Verify payment
+
+### Tables (Protected - Owner only for create/delete)
 - `GET /api/tables` - Get all tables
 - `GET /api/tables/:id` - Get single table
-- `GET /api/tables/qr/:qrCodeId` - Get table by QR code ID
-- `POST /api/tables` - Create new table (auto-generates qrCodeId)
-- `DELETE /api/tables/:id` - Delete table
-- `GET /api/tables/:id/qrcode` - Generate QR code data URL for table
+- `GET /api/tables/qr/:qrCodeId` - Get table by QR code
+- `POST /api/tables` - Create table (owner only)
+- `DELETE /api/tables/:id` - Delete table (owner only)
+- `GET /api/tables/:id/qrcode` - Generate QR code
 
 ## User Flows
 
 ### Customer Flow
 1. Scan QR code on table → redirects to `/table/:qrCodeId`
-2. Browse menu by category
+2. Browse menu, search dishes, filter by Veg/Non-Veg
 3. Add items to cart
-4. Proceed to checkout → `/checkout/:tableNumber`
-5. Place order → redirected to `/order-success/:orderId`
-6. View real-time order status updates
+4. Proceed to checkout → login/signup if needed
+5. Choose payment method (Online or Pay at Counter)
+6. Place order → view order status
 
-### Kitchen Flow
-1. Open dashboard at `/dashboard`
-2. View incoming orders in Orders tab
-3. Filter by status (pending/preparing/served)
-4. Update order status via action buttons
-5. Manage tables in Tables tab
-6. Generate and download QR codes for tables
+### Owner Flow
+1. Login at `/owner-login` with owner credentials
+2. Access dashboard at `/dashboard`
+3. View and manage orders
+4. Update order status (Pending → Preparing → Served)
+5. Manage tables and generate QR codes
 
-## Design System
-- Primary: #FF6B35 (warm orange)
-- Secondary: #004E89 (deep blue)
-- Accent: #FFC914 (golden yellow)
-- Success: #2ECC71 (green)
-- Font: Inter, Poppins
+## Environment Variables (Optional)
+- `RAZORPAY_KEY_ID` - Razorpay API Key ID
+- `RAZORPAY_KEY_SECRET` - Razorpay API Key Secret
 
 ## Running the App
 The application runs via the "Start application" workflow which executes `npm run dev`.

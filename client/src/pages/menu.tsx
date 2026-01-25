@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import { MenuItemCard } from "@/components/menu-item-card";
 import { CategoryTabs } from "@/components/category-tabs";
 import { SearchBar } from "@/components/search-bar";
-import { VegToggle, NonVegToggle } from "@/components/veg-toggle";
+import { VegNonVegToggle } from "@/components/veg-toggle";
 import { PromoBanner } from "@/components/promo-banner";
 import { CartSheet } from "@/components/cart-sheet";
 import { TableSelector } from "@/components/table-selector";
@@ -24,7 +24,7 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
     initialTable || null
   );
   const [activeCategory, setActiveCategory] = useState<Category>("All");
-  const [foodFilter, setFoodFilter] = useState<FoodFilter>("all");
+  const [foodFilter, setFoodFilter] = useState<FoodFilter>("nonveg");
   const [searchQuery, setSearchQuery] = useState("");
   const [, setLocation] = useLocation();
   const { user, logout } = useAuth();
@@ -36,22 +36,6 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
   const handleCheckout = () => {
     if (tableNumber) {
       setLocation(`/checkout/${tableNumber}`);
-    }
-  };
-
-  const handleVegChange = (filter: FoodFilter) => {
-    if (filter === "veg") {
-      setFoodFilter(foodFilter === "veg" ? "all" : "veg");
-    } else {
-      setFoodFilter(filter);
-    }
-  };
-
-  const handleNonVegChange = (filter: FoodFilter) => {
-    if (filter === "nonveg") {
-      setFoodFilter(foodFilter === "nonveg" ? "all" : "nonveg");
-    } else {
-      setFoodFilter(filter);
     }
   };
 
@@ -122,7 +106,7 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
               onChange={setSearchQuery}
               placeholder="Search for dishes..."
             />
-            <VegToggle value={foodFilter} onChange={handleVegChange} />
+            <VegNonVegToggle value={foodFilter} onChange={setFoodFilter} />
           </div>
         </div>
         

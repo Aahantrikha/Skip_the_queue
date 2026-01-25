@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useLocation } from "wouter";
 import { OrderCard } from "@/components/order-card";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -10,9 +11,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth-context";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { Order, OrderStatus, RestaurantTable } from "@shared/schema";
-import { ChefHat, RefreshCw, Clock, CheckCircle, Utensils, QrCode, Plus, Trash2, Download } from "lucide-react";
+import { ChefHat, RefreshCw, Clock, CheckCircle, Utensils, QrCode, Plus, Trash2, Download, LogOut, Lock } from "lucide-react";
 
 type FilterStatus = "all" | OrderStatus;
 type TabView = "orders" | "tables";
@@ -24,14 +26,27 @@ export default function DashboardPage() {
   const [isAddTableOpen, setIsAddTableOpen] = useState(false);
   const [selectedQrCode, setSelectedQrCode] = useState<{ qrCode: string; url: string; tableNumber: number } | null>(null);
   const { toast } = useToast();
+  const { user, isAuthenticated, logout } = useAuth();
+  const [, setLocation] = useLocation();
 
-  const { data: orders, isLoading: ordersLoading, refetch: refetchOrders, isRefetching } = useQuery<Order[]>({
+  const isOwner = user?.role === "owner" || user?.role === "admin";
+
+  useEffect(() => {
+    if (!isAuthenticated || !isOwner) {
+      setLocation("/owner-login");
+    }
+  }, [isAuthenticated, isOwner, setLocation]);
+
+  const { data: orders, isLoading: ordersLoading, refetch: refetchOrders, isRefetching, error: ordersError } = useQuery<Order[]>({
     queryKey: ["/api/orders"],
     refetchInterval: 10000,
+    enabled: isOwner,
+    retry: false,
   });
 
   const { data: tables, isLoading: tablesLoading } = useQuery<RestaurantTable[]>({
     queryKey: ["/api/tables"],
+    enabled: isOwner,
   });
 
   const updateStatusMutation = useMutation({
@@ -144,6 +159,32 @@ export default function DashboardPage() {
     }
   };
 
+  const handleLogout = () => {
+    logout();
+    setLocation("/owner-login");
+  };
+
+  if (!isAuthenticated || !isOwner) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <Card className="w-full max-w-md text-center">
+          <CardContent className="pt-6">
+            <div className="w-20 h-20 mx-auto rounded-full bg-muted flex items-center justify-center mb-4">
+              <Lock className="h-10 w-10 text-muted-foreground" />
+            </div>
+            <h2 className="text-xl font-bold mb-2">Access Restricted</h2>
+            <p className="text-muted-foreground mb-6">
+              This area is for restaurant owners only
+            </p>
+            <Button onClick={() => setLocation("/owner-login")} data-testid="button-go-login">
+              Owner Login
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   const filteredOrders = orders?.filter((order) =>
     filter === "all" ? true : order.status === filter
   );
@@ -167,7 +208,7 @@ export default function DashboardPage() {
               <div>
                 <h1 className="font-bold text-lg leading-tight">Kitchen Dashboard</h1>
                 <p className="text-xs text-muted-foreground">
-                  Manage orders & tables
+                  Welcome, {user?.name}
                 </p>
               </div>
             </div>
@@ -184,6 +225,15 @@ export default function DashboardPage() {
                 />
               </Button>
               <ThemeToggle />
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={handleLogout}
+                title="Logout"
+                data-testid="button-owner-logout"
+              >
+                <LogOut className="h-5 w-5" />
+              </Button>
             </div>
           </div>
 

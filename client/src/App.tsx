@@ -15,6 +15,7 @@ import CheckoutPage from "@/pages/checkout";
 import OrderSuccessPage from "@/pages/order-success";
 import LoginPage from "@/pages/login";
 import SignupPage from "@/pages/signup";
+import OwnerLoginPage from "@/pages/owner-login";
 import type { RestaurantTable } from "@shared/schema";
 
 function MenuWithTable() {
@@ -89,6 +90,7 @@ function Router() {
       <Route path="/order-success/:orderId" component={OrderSuccessWithId} />
       <Route path="/login" component={LoginWithRedirect} />
       <Route path="/signup" component={SignupWithRedirect} />
+      <Route path="/owner-login" component={OwnerLoginPage} />
       <Route path="/dashboard" component={DashboardPage} />
       <Route component={NotFound} />
     </Switch>

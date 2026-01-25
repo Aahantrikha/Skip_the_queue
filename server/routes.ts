@@ -51,12 +51,33 @@ const optionalAuthMiddleware = async (req: Request, res: Response, next: NextFun
   next();
 };
 
+// Owner/Admin middleware (requires owner role)
+const ownerMiddleware = async (req: Request, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Authentication required" });
+  }
+
+  const token = authHeader.split(" ")[1];
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { id: number; email: string; name: string; role: string };
+    if (decoded.role !== "owner" && decoded.role !== "admin") {
+      return res.status(403).json({ error: "Access denied. Owner privileges required." });
+    }
+    req.user = decoded;
+    next();
+  } catch (error) {
+    return res.status(401).json({ error: "Invalid token" });
+  }
+};
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   // Initialize database with seed data
   await storage.seedMenuItems();
+  await storage.seedOwnerAccount();
 
   // ============ AUTH ROUTES ============
 
@@ -178,7 +199,8 @@ export async function registerRoutes(
 
   // ============ ORDER ROUTES ============
 
-  app.get("/api/orders", async (req, res) => {
+  // Get all orders (owner only - for dashboard)
+  app.get("/api/orders", ownerMiddleware, async (req, res) => {
     try {
       const orders = await storage.getOrders();
       res.json(orders);
@@ -225,7 +247,8 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/orders/:id", async (req, res) => {
+  // Update order status (owner only)
+  app.patch("/api/orders/:id", ownerMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (isNaN(id)) {
@@ -246,8 +269,8 @@ export async function registerRoutes(
     }
   });
 
-  // Update order payment status
-  app.patch("/api/orders/:id/payment", async (req, res) => {
+  // Update order payment status (owner only)
+  app.patch("/api/orders/:id/payment", ownerMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (isNaN(id)) {
@@ -393,7 +416,8 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/tables", async (req, res) => {
+  // Create table (owner only)
+  app.post("/api/tables", ownerMiddleware, async (req, res) => {
     try {
       const tableNumberSchema = z.object({ tableNumber: z.number().min(1) });
       const { tableNumber } = tableNumberSchema.parse(req.body);
@@ -419,7 +443,8 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/tables/:id", async (req, res) => {
+  // Delete table (owner only)
+  app.delete("/api/tables/:id", ownerMiddleware, async (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
       if (isNaN(id)) {
@@ -446,7 +471,8 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Table not found" });
       }
       
-      const baseUrl = req.protocol + "://" + req.get("host");
+      const host = req.get("host") || "localhost:5000";
+      const baseUrl = req.protocol + "://" + host;
       const menuUrl = `${baseUrl}/table/${table.qrCodeId}`;
       
       const qrCodeDataUrl = await QRCode.toDataURL(menuUrl, {
