@@ -1,31 +1,26 @@
-import { pgTable, text, varchar, integer, boolean, numeric, timestamp, jsonb } from "drizzle-orm/pg-core";
-import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
-import { sql } from "drizzle-orm";
 
-// Menu Items Table
-export const menuItems = pgTable("menu_items", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  description: text("description").notNull(),
-  price: numeric("price", { precision: 10, scale: 2 }).notNull(),
-  category: text("category").notNull(),
-  image: text("image"),
-  available: boolean("available").notNull().default(true),
-});
-
-export const insertMenuItemSchema = createInsertSchema(menuItems).omit({ id: true }).extend({
+// Menu Item Schema
+export const menuItemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
   price: z.number().positive(),
+  category: z.string(),
+  image: z.string().nullable().optional(),
+  available: z.boolean().default(true),
 });
 
+export type MenuItem = z.infer<typeof menuItemSchema>;
+
+export const insertMenuItemSchema = menuItemSchema.omit({ id: true });
 export type InsertMenuItem = z.infer<typeof insertMenuItemSchema>;
-export type MenuItem = typeof menuItems.$inferSelect & { price: number };
 
 // Order Status Enum
 export const orderStatusSchema = z.enum(["pending", "preparing", "served"]);
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 
-// Order Item Schema (for JSON storage)
+// Order Item Schema
 export const orderItemSchema = z.object({
   menuItemId: z.string(),
   name: z.string(),
@@ -35,41 +30,28 @@ export const orderItemSchema = z.object({
 
 export type OrderItem = z.infer<typeof orderItemSchema>;
 
-// Orders Table
-export const orders = pgTable("orders", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  tableNumber: integer("table_number").notNull(),
-  items: jsonb("items").notNull().$type<OrderItem[]>(),
-  status: text("status").notNull().default("pending"),
-  total: numeric("total", { precision: 10, scale: 2 }).notNull(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
+// Order Schema
+export const orderSchema = z.object({
+  id: z.string(),
+  tableNumber: z.number().min(1),
+  items: z.array(orderItemSchema),
+  status: orderStatusSchema,
+  total: z.number(),
+  createdAt: z.string(),
 });
 
-export const insertOrderSchema = createInsertSchema(orders).pick({
-  tableNumber: true,
-}).extend({
+export type Order = z.infer<typeof orderSchema>;
+
+export const insertOrderSchema = z.object({
   tableNumber: z.number().min(1),
   items: z.array(orderItemSchema).min(1),
 });
 
 export type InsertOrder = z.infer<typeof insertOrderSchema>;
-export type Order = Omit<typeof orders.$inferSelect, 'total' | 'createdAt'> & {
-  total: number;
-  createdAt: string;
-  status: OrderStatus;
-};
 
 // Cart Item Schema (frontend only)
 export const cartItemSchema = z.object({
-  menuItem: z.object({
-    id: z.string(),
-    name: z.string(),
-    description: z.string(),
-    price: z.number(),
-    category: z.string(),
-    image: z.string().optional(),
-    available: z.boolean(),
-  }),
+  menuItem: menuItemSchema,
   quantity: z.number().min(1),
 });
 

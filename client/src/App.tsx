@@ -21,7 +21,9 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={HomePage} />
-      <Route path="/menu" component={MenuPage} />
+      <Route path="/menu">
+        <MenuPage />
+      </Route>
       <Route path="/menu/:tableNumber" component={MenuWithTable} />
       <Route path="/dashboard" component={DashboardPage} />
       <Route component={NotFound} />
