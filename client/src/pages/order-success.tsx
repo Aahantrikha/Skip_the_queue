@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatINR } from "@/lib/utils";
 import { FoodTypeBadge } from "@/components/food-type-filter";
 import type { Order } from "@shared/schema";
-import { CheckCircle, Clock, ChefHat, Home, UtensilsCrossed, CreditCard, Banknote } from "lucide-react";
+import { CheckCircle, Clock, ChefHat, Home, UtensilsCrossed, CreditCard, Banknote, Download, Printer } from "lucide-react";
 
 interface OrderSuccessPageProps {
   orderId: number;
@@ -74,6 +74,124 @@ export default function OrderSuccessPage({ orderId }: OrderSuccessPageProps) {
 
   const status = statusConfig[order.status as keyof typeof statusConfig];
   const StatusIcon = status.icon;
+
+  const handlePrintInvoice = () => {
+    const invoiceContent = generateInvoiceHTML(order);
+    const printWindow = window.open("", "_blank");
+    if (printWindow) {
+      printWindow.document.write(invoiceContent);
+      printWindow.document.close();
+      printWindow.print();
+    }
+  };
+
+  const handleDownloadInvoice = () => {
+    const invoiceContent = generateInvoiceHTML(order);
+    const blob = new Blob([invoiceContent], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `invoice-order-${order.id}.html`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  function escapeHTML(str: string | null | undefined): string {
+    if (!str) return "";
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function generateInvoiceHTML(order: Order): string {
+    const orderDate = new Date(order.createdAt).toLocaleString("en-IN", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    
+    const itemsHTML = order.items.map((item) => `
+      <tr>
+        <td style="padding: 8px; border-bottom: 1px solid #eee;">${escapeHTML(item.name)}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: center;">${item.quantity}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">₹${item.price.toFixed(2)}</td>
+        <td style="padding: 8px; border-bottom: 1px solid #eee; text-align: right;">₹${(item.price * item.quantity).toFixed(2)}</td>
+      </tr>
+    `).join("");
+
+    return `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Invoice - Order #${order.id}</title>
+        <style>
+          body { font-family: 'Segoe UI', Arial, sans-serif; padding: 40px; max-width: 600px; margin: 0 auto; }
+          .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #FF6B35; padding-bottom: 20px; }
+          .logo { font-size: 24px; font-weight: bold; color: #FF6B35; }
+          .invoice-title { font-size: 18px; color: #666; margin-top: 10px; }
+          .details { display: flex; justify-content: space-between; margin-bottom: 30px; }
+          .details-box { background: #f9f9f9; padding: 15px; border-radius: 8px; }
+          table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+          th { background: #f0f0f0; padding: 10px; text-align: left; }
+          .total-row { font-weight: bold; font-size: 18px; background: #FF6B35; color: white; }
+          .total-row td { padding: 15px 8px; }
+          .footer { text-align: center; margin-top: 40px; color: #888; font-size: 12px; }
+          @media print { body { padding: 20px; } }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="logo">Skip the Queue</div>
+          <div class="invoice-title">Tax Invoice</div>
+        </div>
+        
+        <div class="details">
+          <div class="details-box">
+            <strong>Order Details</strong><br>
+            Order #: ${order.id}<br>
+            Date: ${orderDate}<br>
+            Table: ${order.tableNumber}
+          </div>
+          <div class="details-box">
+            <strong>Payment Info</strong><br>
+            Mode: ${order.paymentMode === "online" ? "Online Payment" : "Pay at Counter"}<br>
+            Status: ${order.paymentStatus === "paid" ? "Paid" : "Pending"}
+          </div>
+        </div>
+
+        ${order.customerName ? `<p><strong>Customer:</strong> ${escapeHTML(order.customerName)}</p>` : ""}
+        ${order.customerEmail ? `<p><strong>Email:</strong> ${escapeHTML(order.customerEmail)}</p>` : ""}
+
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th style="text-align: center;">Qty</th>
+              <th style="text-align: right;">Price</th>
+              <th style="text-align: right;">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${itemsHTML}
+          </tbody>
+          <tfoot>
+            <tr class="total-row">
+              <td colspan="3" style="text-align: right;">Total:</td>
+              <td style="text-align: right;">₹${order.total.toFixed(2)}</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div class="footer">
+          <p>Thank you for dining with us!</p>
+          <p>Skip the Queue - QR Restaurant Ordering</p>
+        </div>
+      </body>
+      </html>
+    `;
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-green-50 to-background dark:from-green-900/10 dark:to-background">
@@ -148,7 +266,28 @@ export default function OrderSuccessPage({ orderId }: OrderSuccessPageProps) {
             ))}
           </div>
 
-          <div className="flex flex-col gap-3 pt-2">
+          <div className="flex gap-2 pt-2">
+            <Button
+              className="flex-1"
+              variant="secondary"
+              onClick={handlePrintInvoice}
+              data-testid="button-print-invoice"
+            >
+              <Printer className="h-4 w-4 mr-2" />
+              Print
+            </Button>
+            <Button
+              className="flex-1"
+              variant="secondary"
+              onClick={handleDownloadInvoice}
+              data-testid="button-download-invoice"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              Download
+            </Button>
+          </div>
+
+          <div className="flex flex-col gap-3">
             <Link href={`/menu/${order.tableNumber}`}>
               <Button className="w-full" variant="outline" data-testid="button-order-more">
                 <UtensilsCrossed className="h-4 w-4 mr-2" />

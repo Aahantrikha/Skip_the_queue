@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { OrderCard } from "@/components/order-card";
@@ -13,11 +13,13 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { formatINR } from "@/lib/utils";
 import type { Order, OrderStatus, RestaurantTable } from "@shared/schema";
-import { ChefHat, RefreshCw, Clock, CheckCircle, Utensils, QrCode, Plus, Trash2, Download, LogOut, Lock } from "lucide-react";
+import { ChefHat, RefreshCw, Clock, CheckCircle, Utensils, QrCode, Plus, Trash2, Download, LogOut, Lock, BarChart3, TrendingUp, IndianRupee } from "lucide-react";
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend } from "recharts";
 
 type FilterStatus = "all" | OrderStatus;
-type TabView = "orders" | "tables";
+type TabView = "orders" | "tables" | "analytics";
 
 export default function DashboardPage() {
   const [filter, setFilter] = useState<FilterStatus>("all");
@@ -196,6 +198,63 @@ export default function DashboardPage() {
     served: orders?.filter((o) => o.status === "served").length || 0,
   };
 
+  const analyticsData = useMemo(() => {
+    if (!orders || orders.length === 0) {
+      return { dailySales: [], monthlySales: [], totalRevenue: 0, totalOrders: 0, avgOrderValue: 0 };
+    }
+
+    const dailyMap = new Map<string, { sales: number; orders: number; timestamp: number }>();
+    const monthlyMap = new Map<string, { sales: number; orders: number; timestamp: number }>();
+    let totalRevenue = 0;
+
+    // Sort orders by date ascending for proper aggregation
+    const sortedOrders = [...orders].sort((a, b) => 
+      new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+
+    sortedOrders.forEach((order) => {
+      const date = new Date(order.createdAt);
+      const dayKey = date.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+      const monthKey = date.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
+
+      totalRevenue += order.total;
+
+      if (!dailyMap.has(dayKey)) {
+        dailyMap.set(dayKey, { sales: 0, orders: 0, timestamp: date.getTime() });
+      }
+      const dayData = dailyMap.get(dayKey)!;
+      dayData.sales += order.total;
+      dayData.orders += 1;
+
+      if (!monthlyMap.has(monthKey)) {
+        monthlyMap.set(monthKey, { sales: 0, orders: 0, timestamp: date.getTime() });
+      }
+      const monthData = monthlyMap.get(monthKey)!;
+      monthData.sales += order.total;
+      monthData.orders += 1;
+    });
+
+    // Sort by timestamp and take the last 7 days
+    const dailySales = Array.from(dailyMap.entries())
+      .sort((a, b) => a[1].timestamp - b[1].timestamp)
+      .slice(-7)
+      .map(([date, data]) => ({ date, sales: Math.round(data.sales * 100) / 100, orders: data.orders }));
+
+    // Sort by timestamp and take the last 6 months
+    const monthlySales = Array.from(monthlyMap.entries())
+      .sort((a, b) => a[1].timestamp - b[1].timestamp)
+      .slice(-6)
+      .map(([month, data]) => ({ month, sales: Math.round(data.sales * 100) / 100, orders: data.orders }));
+
+    return {
+      dailySales,
+      monthlySales,
+      totalRevenue: Math.round(totalRevenue * 100) / 100,
+      totalOrders: orders.length,
+      avgOrderValue: Math.round((totalRevenue / orders.length) * 100) / 100,
+    };
+  }, [orders]);
+
   return (
     <div className="min-h-screen pb-20">
       <header className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b">
@@ -259,6 +318,16 @@ export default function DashboardPage() {
               <QrCode className="h-4 w-4" />
               Tables
               <Badge variant="secondary">{tables?.length || 0}</Badge>
+            </Button>
+            <Button
+              variant={activeTab === "analytics" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setActiveTab("analytics")}
+              className="gap-2"
+              data-testid="tab-analytics"
+            >
+              <BarChart3 className="h-4 w-4" />
+              Analytics
             </Button>
           </div>
 
@@ -358,7 +427,7 @@ export default function DashboardPage() {
               </p>
             </div>
           )
-        ) : (
+        ) : activeTab === "tables" ? (
           <div>
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-bold">Restaurant Tables</h2>
@@ -475,7 +544,119 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
-        )}
+        ) : activeTab === "analytics" ? (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Card data-testid="card-total-revenue">
+                <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                    Total Revenue
+                  </CardTitle>
+                  <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{formatINR(analyticsData.totalRevenue)}</div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    From {analyticsData.totalOrders} orders
+                  </p>
+                </CardContent>
+              </Card>
+              <Card data-testid="card-total-orders">
+                <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                    Total Orders
+                  </CardTitle>
+                  <Utensils className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{analyticsData.totalOrders}</div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    All time orders placed
+                  </p>
+                </CardContent>
+              </Card>
+              <Card data-testid="card-avg-order">
+                <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                    Avg. Order Value
+                  </CardTitle>
+                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{formatINR(analyticsData.avgOrderValue)}</div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Per order average
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card data-testid="card-daily-sales-chart">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BarChart3 className="h-5 w-5" />
+                  Daily Sales (Last 7 Days)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {analyticsData.dailySales.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={analyticsData.dailySales}>
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                      <XAxis dataKey="date" className="text-xs" />
+                      <YAxis className="text-xs" tickFormatter={(value) => `₹${value}`} />
+                      <Tooltip
+                        formatter={(value: number) => [`₹${value.toFixed(2)}`, "Sales"]}
+                        labelFormatter={(label) => `Date: ${label}`}
+                        contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }}
+                      />
+                      <Bar dataKey="sales" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex items-center justify-center h-[300px] text-muted-foreground">
+                    No sales data available yet
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card data-testid="card-monthly-sales-chart">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5" />
+                  Monthly Sales Trend
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {analyticsData.monthlySales.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <LineChart data={analyticsData.monthlySales}>
+                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                      <XAxis dataKey="month" className="text-xs" />
+                      <YAxis className="text-xs" tickFormatter={(value) => `₹${value}`} />
+                      <Tooltip
+                        formatter={(value: number, name: string) => [
+                          name === "sales" ? `₹${value.toFixed(2)}` : value,
+                          name === "sales" ? "Revenue" : "Orders"
+                        ]}
+                        labelFormatter={(label) => `Month: ${label}`}
+                        contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }}
+                      />
+                      <Legend />
+                      <Line type="monotone" dataKey="sales" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ fill: "hsl(var(--primary))" }} name="Revenue (₹)" />
+                      <Line type="monotone" dataKey="orders" stroke="hsl(var(--secondary))" strokeWidth={2} dot={{ fill: "hsl(var(--secondary))" }} name="Orders" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="flex items-center justify-center h-[300px] text-muted-foreground">
+                    No monthly data available yet
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
       </main>
 
       <Dialog open={!!selectedQrCode} onOpenChange={() => setSelectedQrCode(null)}>
