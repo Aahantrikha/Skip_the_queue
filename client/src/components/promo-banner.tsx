@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Sparkles, Clock } from "lucide-react";
 
 export function PromoBanner() {
   return (
@@ -7,13 +7,13 @@ export function PromoBanner() {
       <div className="absolute -right-8 -bottom-8 w-32 h-32 rounded-full bg-white/10" />
       <div className="relative z-10">
         <div className="flex items-center gap-2 mb-1">
-          <Sparkles className="h-4 w-4" />
+          <Clock className="h-4 w-4" />
           <span className="text-xs font-semibold uppercase tracking-wider opacity-90">
-            Special Offer
+            Skip the Wait
           </span>
         </div>
-        <h3 className="text-lg font-bold">Free Delivery on First Order!</h3>
-        <p className="text-sm opacity-80">Use code: SKIPNOW</p>
+        <h3 className="text-lg font-bold">Order from your table!</h3>
+        <p className="text-sm opacity-80">No waiting in line. Your food comes to you.</p>
       </div>
     </div>
   );
