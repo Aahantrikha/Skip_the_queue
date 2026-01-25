@@ -128,7 +128,7 @@ export type CartItem = z.infer<typeof cartItemSchema>;
 
 // Category type for menu
 export const categories = [
-  "All",
+  "Popular",
   "Appetizers",
   "Main Course",
   "Desserts",

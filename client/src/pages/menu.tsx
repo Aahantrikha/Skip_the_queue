@@ -23,8 +23,8 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
   const [tableNumber, setTableNumber] = useState<number | null>(
     initialTable || null
   );
-  const [activeCategory, setActiveCategory] = useState<Category>("All");
-  const [foodFilter, setFoodFilter] = useState<FoodFilter>("nonveg");
+  const [activeCategory, setActiveCategory] = useState<Category>("Popular");
+  const [foodFilter, setFoodFilter] = useState<FoodFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [, setLocation] = useLocation();
   const { user, logout } = useAuth();
@@ -43,7 +43,7 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
     if (!menuItems) return [];
     
     return menuItems.filter((item) => {
-      const categoryMatch = activeCategory === "All" || item.category === activeCategory;
+      const categoryMatch = activeCategory === "Popular" || item.category === activeCategory;
       const typeMatch = foodFilter === "all" || item.type === foodFilter;
       const searchMatch = !searchQuery || 
         item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -139,8 +139,14 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
         {isLoading ? (
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="bg-card rounded-xl overflow-hidden">
-                <Skeleton className="aspect-[16/10] w-full" />
+              <div 
+                key={i} 
+                className="bg-card rounded-xl overflow-hidden opacity-0 animate-fade-in"
+                style={{ animationDelay: `${i * 0.05}s`, animationFillMode: 'forwards' }}
+              >
+                <div className="relative aspect-[16/10] w-full bg-muted overflow-hidden">
+                  <div className="absolute inset-0 animate-shimmer" />
+                </div>
                 <div className="p-3 space-y-2">
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-3 w-full" />
@@ -151,8 +157,14 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
           </div>
         ) : filteredItems && filteredItems.length > 0 ? (
           <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-            {filteredItems.map((item) => (
-              <MenuItemCard key={item.id} item={item} />
+            {filteredItems.map((item, index) => (
+              <div 
+                key={item.id} 
+                className="opacity-0 animate-fade-in-up"
+                style={{ animationDelay: `${Math.min(index * 0.05, 0.4)}s`, animationFillMode: 'forwards' }}
+              >
+                <MenuItemCard item={item} />
+              </div>
             ))}
           </div>
         ) : (

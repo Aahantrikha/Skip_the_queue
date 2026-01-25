@@ -1,7 +1,7 @@
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { categories, type Category } from "@shared/schema";
-import { UtensilsCrossed, Salad, ChefHat, Cookie, Coffee, Sparkles } from "lucide-react";
+import { Salad, ChefHat, Cookie, Coffee, Flame } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 interface CategoryTabsProps {
@@ -10,7 +10,7 @@ interface CategoryTabsProps {
 }
 
 const categoryIcons: Record<Category, LucideIcon> = {
-  "All": Sparkles,
+  "Popular": Flame,
   "Appetizers": Salad,
   "Main Course": ChefHat,
   "Desserts": Cookie,
