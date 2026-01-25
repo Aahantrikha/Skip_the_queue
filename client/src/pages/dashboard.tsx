@@ -166,10 +166,18 @@ export default function DashboardPage() {
   // Menu item mutations
   const createMenuItemMutation = useMutation({
     mutationFn: async (data: typeof menuItemForm) => {
+      const price = parseFloat(data.price);
+      if (isNaN(price) || price <= 0) {
+        throw new Error("Price must be a positive number");
+      }
       const response = await apiRequest("POST", "/api/menu", {
         ...data,
-        price: parseFloat(data.price),
+        price,
       });
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.details || errorData.error || "Failed to add menu item");
+      }
       return response.json();
     },
     onSuccess: () => {
@@ -181,10 +189,10 @@ export default function DashboardPage() {
         description: "New dish has been added to the menu.",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
-        description: "Failed to add menu item.",
+        description: error.message || "Failed to add menu item.",
         variant: "destructive",
       });
     },
@@ -192,10 +200,18 @@ export default function DashboardPage() {
 
   const updateMenuItemMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: typeof menuItemForm }) => {
+      const price = parseFloat(data.price);
+      if (isNaN(price) || price <= 0) {
+        throw new Error("Price must be a positive number");
+      }
       const response = await apiRequest("PATCH", `/api/menu/${id}`, {
         ...data,
-        price: parseFloat(data.price),
+        price,
       });
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.details || errorData.error || "Failed to update menu item");
+      }
       return response.json();
     },
     onSuccess: () => {
@@ -207,10 +223,10 @@ export default function DashboardPage() {
         description: "The dish has been updated.",
       });
     },
-    onError: () => {
+    onError: (error: Error) => {
       toast({
         title: "Error",
-        description: "Failed to update menu item.",
+        description: error.message || "Failed to update menu item.",
         variant: "destructive",
       });
     },
@@ -240,19 +256,20 @@ export default function DashboardPage() {
   const toggleAvailabilityMutation = useMutation({
     mutationFn: async ({ id, available }: { id: number; available: boolean }) => {
       const response = await apiRequest("PATCH", `/api/menu/${id}`, { available });
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.details || errorData.error || "Failed to update availability");
+      }
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/menu"] });
-      toast({
-        title: "Availability Updated",
-        description: "Menu item availability has been updated.",
-      });
     },
-    onError: () => {
+    onError: (error: Error) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/menu"] });
       toast({
         title: "Error",
-        description: "Failed to update availability.",
+        description: error.message || "Failed to update availability.",
         variant: "destructive",
       });
     },

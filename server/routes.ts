@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertOrderSchema, orderStatusSchema, insertUserSchema, loginSchema, paymentStatusSchema } from "@shared/schema";
+import { insertOrderSchema, orderStatusSchema, insertUserSchema, loginSchema, paymentStatusSchema, insertMenuItemSchema, foodTypeSchema } from "@shared/schema";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { randomUUID } from "crypto";
@@ -200,17 +200,22 @@ export async function registerRoutes(
   // Create menu item (owner only)
   app.post("/api/menu", ownerMiddleware, async (req, res) => {
     try {
-      const menuItemData = {
-        name: req.body.name as string,
-        description: req.body.description as string,
-        price: parseFloat(req.body.price),
-        category: req.body.category as string,
-        type: (req.body.type || "veg") as string,
-        image: req.body.image || null,
-        available: req.body.available !== false,
-      };
+      const createMenuItemSchema = insertMenuItemSchema.extend({
+        price: z.preprocess(
+          (val) => typeof val === 'string' ? parseFloat(val) : val,
+          z.number().positive("Price must be a positive number")
+        ),
+      });
+
+      const validationResult = createMenuItemSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors.map(e => e.message).join(", ")
+        });
+      }
       
-      const item = await storage.createMenuItem(menuItemData);
+      const item = await storage.createMenuItem(validationResult.data);
       res.status(201).json(item);
     } catch (error) {
       res.status(500).json({ error: "Failed to create menu item" });
@@ -224,17 +229,23 @@ export async function registerRoutes(
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid menu item ID" });
       }
+
+      const updateMenuItemSchema = insertMenuItemSchema.extend({
+        price: z.preprocess(
+          (val) => typeof val === 'string' ? parseFloat(val) : val,
+          z.number().positive("Price must be a positive number")
+        ),
+      }).partial();
+
+      const validationResult = updateMenuItemSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          error: "Validation failed", 
+          details: validationResult.error.errors.map(e => e.message).join(", ")
+        });
+      }
       
-      const updates: Record<string, any> = {};
-      if (req.body.name !== undefined) updates.name = req.body.name;
-      if (req.body.description !== undefined) updates.description = req.body.description;
-      if (req.body.price !== undefined) updates.price = parseFloat(req.body.price);
-      if (req.body.category !== undefined) updates.category = req.body.category;
-      if (req.body.type !== undefined) updates.type = req.body.type;
-      if (req.body.image !== undefined) updates.image = req.body.image;
-      if (req.body.available !== undefined) updates.available = req.body.available;
-      
-      const item = await storage.updateMenuItem(id, updates);
+      const item = await storage.updateMenuItem(id, validationResult.data);
       if (!item) {
         return res.status(404).json({ error: "Menu item not found" });
       }
