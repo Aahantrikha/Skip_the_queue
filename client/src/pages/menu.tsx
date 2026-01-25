@@ -3,13 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { MenuItemCard } from "@/components/menu-item-card";
 import { CategoryTabs } from "@/components/category-tabs";
+import { FoodTypeFilter } from "@/components/food-type-filter";
 import { CartSheet } from "@/components/cart-sheet";
 import { TableSelector } from "@/components/table-selector";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { useCart } from "@/lib/cart-context";
-import type { MenuItem, Category } from "@shared/schema";
-import { UtensilsCrossed } from "lucide-react";
+import { useAuth } from "@/lib/auth-context";
+import type { MenuItem, Category, FoodFilter } from "@shared/schema";
+import { UtensilsCrossed, User, LogOut } from "lucide-react";
 
 interface MenuPageProps {
   tableNumber?: number;
@@ -20,7 +23,9 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
     initialTable || null
   );
   const [activeCategory, setActiveCategory] = useState<Category>("All");
+  const [foodFilter, setFoodFilter] = useState<FoodFilter>("all");
   const [, setLocation] = useLocation();
+  const { user, logout } = useAuth();
 
   const { data: menuItems, isLoading } = useQuery<MenuItem[]>({
     queryKey: ["/api/menu"],
@@ -36,9 +41,11 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
     return <TableSelector onSelectTable={setTableNumber} />;
   }
 
-  const filteredItems = menuItems?.filter(
-    (item) => activeCategory === "All" || item.category === activeCategory
-  );
+  const filteredItems = menuItems?.filter((item) => {
+    const categoryMatch = activeCategory === "All" || item.category === activeCategory;
+    const typeMatch = foodFilter === "all" || item.type === foodFilter;
+    return categoryMatch && typeMatch;
+  });
 
   return (
     <div className="min-h-screen pb-20">
@@ -57,11 +64,35 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              {user ? (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={logout}
+                  title={`Logged in as ${user.name}`}
+                  data-testid="button-logout"
+                >
+                  <LogOut className="h-5 w-5" />
+                </Button>
+              ) : (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => setLocation("/login")}
+                  data-testid="button-login"
+                >
+                  <User className="h-5 w-5" />
+                </Button>
+              )}
               <ThemeToggle />
               <CartSheet onCheckout={handleCheckout} />
             </div>
           </div>
-          <div className="mt-4">
+          <div className="mt-4 space-y-3">
+            <FoodTypeFilter
+              activeFilter={foodFilter}
+              onFilterChange={setFoodFilter}
+            />
             <CategoryTabs
               activeCategory={activeCategory}
               onCategoryChange={setActiveCategory}
@@ -97,9 +128,7 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
             </div>
             <h3 className="font-semibold text-lg mb-1">No items found</h3>
             <p className="text-muted-foreground text-sm">
-              {activeCategory === "All"
-                ? "Menu items will appear here"
-                : `No items in ${activeCategory}`}
+              Try changing your filters
             </p>
           </div>
         )}

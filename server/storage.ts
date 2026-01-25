@@ -2,19 +2,27 @@ import {
   menuItems, 
   orders, 
   restaurantTables,
+  users,
   type MenuItem, 
   type InsertMenuItem, 
   type Order, 
   type InsertOrder, 
   type OrderStatus,
+  type PaymentStatus,
   type RestaurantTable,
   type InsertTable,
-  type OrderItem
+  type User,
+  type InsertUser
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
+  // Users
+  getUser(id: number): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+
   // Menu Items
   getMenuItems(): Promise<MenuItem[]>;
   getMenuItem(id: number): Promise<MenuItem | undefined>;
@@ -27,6 +35,8 @@ export interface IStorage {
   getOrder(id: number): Promise<Order | undefined>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrderStatus(id: number, status: OrderStatus): Promise<Order | undefined>;
+  updateOrderPayment(id: number, paymentStatus: PaymentStatus, razorpayPaymentId?: string): Promise<Order | undefined>;
+  updateOrderRazorpayId(id: number, razorpayOrderId: string): Promise<Order | undefined>;
 
   // Tables
   getTables(): Promise<RestaurantTable[]>;
@@ -42,6 +52,22 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  // Users
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user || undefined;
+  }
+
+  async createUser(user: InsertUser): Promise<User> {
+    const [created] = await db.insert(users).values(user).returning();
+    return created;
+  }
+
   // Menu Items
   async getMenuItems(): Promise<MenuItem[]> {
     return await db.select().from(menuItems);
@@ -83,17 +109,37 @@ export class DatabaseStorage implements IStorage {
       (sum, item) => sum + item.price * item.quantity,
       0
     );
+    const paymentStatus = insertOrder.paymentMode === "cash" ? "pending" : "pending";
     const [order] = await db.insert(orders).values({
       tableNumber: insertOrder.tableNumber,
       items: insertOrder.items,
       status: "pending",
       total,
+      paymentMode: insertOrder.paymentMode,
+      paymentStatus,
+      userId: insertOrder.userId,
+      customerName: insertOrder.customerName,
+      customerEmail: insertOrder.customerEmail,
     }).returning();
     return order as Order;
   }
 
   async updateOrderStatus(id: number, status: OrderStatus): Promise<Order | undefined> {
     const [updated] = await db.update(orders).set({ status }).where(eq(orders.id, id)).returning();
+    return updated as Order | undefined;
+  }
+
+  async updateOrderPayment(id: number, paymentStatus: PaymentStatus, razorpayPaymentId?: string): Promise<Order | undefined> {
+    const updateData: any = { paymentStatus };
+    if (razorpayPaymentId) {
+      updateData.razorpayPaymentId = razorpayPaymentId;
+    }
+    const [updated] = await db.update(orders).set(updateData).where(eq(orders.id, id)).returning();
+    return updated as Order | undefined;
+  }
+
+  async updateOrderRazorpayId(id: number, razorpayOrderId: string): Promise<Order | undefined> {
+    const [updated] = await db.update(orders).set({ razorpayOrderId }).where(eq(orders.id, id)).returning();
     return updated as Order | undefined;
   }
 
@@ -132,94 +178,158 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
-  // Seed menu items
+  // Seed menu items with veg/nonveg types
   async seedMenuItems(): Promise<void> {
     const existingItems = await db.select().from(menuItems);
     if (existingItems.length > 0) return;
 
     const sampleItems: InsertMenuItem[] = [
+      // Appetizers
       {
         name: "Masala Dosa",
         description: "Crispy rice crepe filled with spiced potato masala, served with sambar and chutney",
-        price: 8.99,
+        price: 120,
         category: "Main Course",
+        type: "veg",
         available: true,
       },
       {
         name: "Idli Sambar",
         description: "Steamed rice cakes served with lentil soup and coconut chutney",
-        price: 6.99,
+        price: 80,
         category: "Appetizers",
+        type: "veg",
         available: true,
       },
       {
-        name: "Vada",
+        name: "Medu Vada",
         description: "Crispy fried lentil donuts served with sambar and chutney",
-        price: 5.99,
+        price: 70,
         category: "Appetizers",
-        available: true,
-      },
-      {
-        name: "Butter Chicken",
-        description: "Tender chicken in creamy tomato sauce with aromatic spices",
-        price: 14.99,
-        category: "Main Course",
+        type: "veg",
         available: true,
       },
       {
         name: "Paneer Tikka",
-        description: "Marinated cottage cheese cubes grilled to perfection",
-        price: 12.99,
+        description: "Marinated cottage cheese cubes grilled to perfection with bell peppers",
+        price: 220,
         category: "Appetizers",
+        type: "veg",
         available: true,
       },
       {
-        name: "Biryani",
-        description: "Fragrant basmati rice layered with spiced vegetables and aromatic herbs",
-        price: 13.99,
+        name: "Chicken Tikka",
+        description: "Tender chicken marinated in yogurt and spices, grilled in tandoor",
+        price: 280,
+        category: "Appetizers",
+        type: "nonveg",
+        available: true,
+      },
+      // Main Course
+      {
+        name: "Butter Chicken",
+        description: "Tender chicken in creamy tomato sauce with aromatic spices",
+        price: 320,
         category: "Main Course",
+        type: "nonveg",
         available: true,
       },
       {
-        name: "Naan Bread",
-        description: "Freshly baked Indian flatbread from the tandoor",
-        price: 3.99,
-        category: "Appetizers",
+        name: "Dal Makhani",
+        description: "Creamy black lentils slow-cooked with butter and cream",
+        price: 180,
+        category: "Main Course",
+        type: "veg",
         available: true,
       },
+      {
+        name: "Palak Paneer",
+        description: "Cottage cheese cubes in rich spinach gravy",
+        price: 200,
+        category: "Main Course",
+        type: "veg",
+        available: true,
+      },
+      {
+        name: "Chicken Biryani",
+        description: "Fragrant basmati rice layered with spiced chicken and aromatic herbs",
+        price: 280,
+        category: "Main Course",
+        type: "nonveg",
+        available: true,
+      },
+      {
+        name: "Veg Biryani",
+        description: "Fragrant basmati rice with mixed vegetables and aromatic spices",
+        price: 200,
+        category: "Main Course",
+        type: "veg",
+        available: true,
+      },
+      {
+        name: "Mutton Rogan Josh",
+        description: "Slow-cooked lamb in rich Kashmiri spices",
+        price: 380,
+        category: "Main Course",
+        type: "nonveg",
+        available: true,
+      },
+      {
+        name: "Naan",
+        description: "Freshly baked Indian flatbread from the tandoor",
+        price: 40,
+        category: "Appetizers",
+        type: "veg",
+        available: true,
+      },
+      // Desserts
       {
         name: "Gulab Jamun",
         description: "Soft milk dumplings soaked in rose-scented sugar syrup",
-        price: 5.99,
+        price: 80,
         category: "Desserts",
+        type: "veg",
         available: true,
       },
       {
         name: "Rasmalai",
         description: "Soft cheese patties in sweetened saffron milk",
-        price: 6.99,
+        price: 100,
         category: "Desserts",
+        type: "veg",
         available: true,
       },
       {
+        name: "Kheer",
+        description: "Creamy rice pudding with cardamom and nuts",
+        price: 90,
+        category: "Desserts",
+        type: "veg",
+        available: true,
+      },
+      // Beverages
+      {
         name: "Mango Lassi",
         description: "Refreshing yogurt smoothie blended with sweet mango",
-        price: 4.99,
+        price: 80,
         category: "Beverages",
+        type: "veg",
         available: true,
       },
       {
         name: "Masala Chai",
         description: "Traditional spiced Indian tea with milk",
-        price: 3.49,
+        price: 40,
         category: "Beverages",
+        type: "veg",
         available: true,
       },
       {
         name: "Fresh Lime Soda",
         description: "Refreshing lime juice with soda water",
-        price: 2.99,
+        price: 50,
         category: "Beverages",
+        type: "veg",
         available: true,
       },
     ];

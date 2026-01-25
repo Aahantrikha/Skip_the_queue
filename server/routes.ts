@@ -1,10 +1,55 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertOrderSchema, orderStatusSchema } from "@shared/schema";
+import { insertOrderSchema, orderStatusSchema, insertUserSchema, loginSchema, paymentStatusSchema } from "@shared/schema";
 import { z } from "zod";
 import QRCode from "qrcode";
 import { randomUUID } from "crypto";
+import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
+
+const JWT_SECRET = process.env.SESSION_SECRET || "skip-the-queue-secret-key";
+
+// Extend Express Request to include user
+declare global {
+  namespace Express {
+    interface Request {
+      user?: { id: number; email: string; name: string; role: string };
+    }
+  }
+}
+
+// Auth middleware
+const authMiddleware = async (req: Request, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({ error: "Authentication required" });
+  }
+
+  const token = authHeader.split(" ")[1];
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { id: number; email: string; name: string; role: string };
+    req.user = decoded;
+    next();
+  } catch (error) {
+    return res.status(401).json({ error: "Invalid token" });
+  }
+};
+
+// Optional auth middleware (doesn't fail if no token)
+const optionalAuthMiddleware = async (req: Request, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    const token = authHeader.split(" ")[1];
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET) as { id: number; email: string; name: string; role: string };
+      req.user = decoded;
+    } catch (error) {
+      // Token invalid, continue without user
+    }
+  }
+  next();
+};
 
 export async function registerRoutes(
   httpServer: Server,
@@ -13,7 +58,99 @@ export async function registerRoutes(
   // Initialize database with seed data
   await storage.seedMenuItems();
 
-  // Menu Routes
+  // ============ AUTH ROUTES ============
+
+  // Signup
+  app.post("/api/auth/signup", async (req, res) => {
+    try {
+      const userData = insertUserSchema.parse(req.body);
+      
+      // Check if email already exists
+      const existingUser = await storage.getUserByEmail(userData.email);
+      if (existingUser) {
+        return res.status(400).json({ error: "Email already registered" });
+      }
+
+      // Hash password
+      const hashedPassword = await bcrypt.hash(userData.password, 10);
+      
+      const user = await storage.createUser({
+        ...userData,
+        password: hashedPassword,
+      });
+
+      // Generate token
+      const token = jwt.sign(
+        { id: user.id, email: user.email, name: user.name, role: user.role },
+        JWT_SECRET,
+        { expiresIn: "7d" }
+      );
+
+      res.status(201).json({
+        user: { id: user.id, name: user.name, email: user.email, role: user.role },
+        token,
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid signup data", details: error.errors });
+      }
+      console.error("Signup error:", error);
+      res.status(500).json({ error: "Failed to create account" });
+    }
+  });
+
+  // Login
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const credentials = loginSchema.parse(req.body);
+      
+      const user = await storage.getUserByEmail(credentials.email);
+      if (!user) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+
+      const validPassword = await bcrypt.compare(credentials.password, user.password);
+      if (!validPassword) {
+        return res.status(401).json({ error: "Invalid email or password" });
+      }
+
+      // Generate token
+      const token = jwt.sign(
+        { id: user.id, email: user.email, name: user.name, role: user.role },
+        JWT_SECRET,
+        { expiresIn: "7d" }
+      );
+
+      res.json({
+        user: { id: user.id, name: user.name, email: user.email, role: user.role },
+        token,
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid login data", details: error.errors });
+      }
+      res.status(500).json({ error: "Login failed" });
+    }
+  });
+
+  // Get current user
+  app.get("/api/auth/me", authMiddleware, async (req, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      res.json({ id: user.id, name: user.name, email: user.email, role: user.role });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
+  // ============ MENU ROUTES ============
+
   app.get("/api/menu", async (req, res) => {
     try {
       const items = await storage.getMenuItems();
@@ -39,7 +176,8 @@ export async function registerRoutes(
     }
   });
 
-  // Order Routes
+  // ============ ORDER ROUTES ============
+
   app.get("/api/orders", async (req, res) => {
     try {
       const orders = await storage.getOrders();
@@ -65,10 +203,19 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/orders", async (req, res) => {
+  // Create order (requires authentication)
+  app.post("/api/orders", authMiddleware, async (req, res) => {
     try {
       const validatedData = insertOrderSchema.parse(req.body);
-      const order = await storage.createOrder(validatedData);
+      
+      // Add user info to order
+      const order = await storage.createOrder({
+        ...validatedData,
+        userId: req.user?.id,
+        customerName: req.user?.name,
+        customerEmail: req.user?.email,
+      });
+      
       res.status(201).json(order);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -99,7 +246,116 @@ export async function registerRoutes(
     }
   });
 
-  // Table Routes
+  // Update order payment status
+  app.patch("/api/orders/:id/payment", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid order ID" });
+      }
+      const schema = z.object({ 
+        paymentStatus: paymentStatusSchema,
+        razorpayPaymentId: z.string().optional(),
+      });
+      const { paymentStatus, razorpayPaymentId } = schema.parse(req.body);
+      const order = await storage.updateOrderPayment(id, paymentStatus, razorpayPaymentId);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+      res.json(order);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid payment data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update payment" });
+    }
+  });
+
+  // ============ PAYMENT ROUTES (RAZORPAY) ============
+
+  // Create Razorpay order
+  app.post("/api/payment/create-order", authMiddleware, async (req, res) => {
+    try {
+      const { amount, orderId } = req.body;
+      
+      if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+        // Return mock order for development/demo
+        const mockOrderId = `order_${Date.now()}`;
+        if (orderId) {
+          await storage.updateOrderRazorpayId(orderId, mockOrderId);
+        }
+        return res.json({
+          id: mockOrderId,
+          amount: amount * 100,
+          currency: "INR",
+          key: process.env.RAZORPAY_KEY_ID || "rzp_test_demo",
+        });
+      }
+
+      const Razorpay = require("razorpay");
+      const razorpay = new Razorpay({
+        key_id: process.env.RAZORPAY_KEY_ID,
+        key_secret: process.env.RAZORPAY_KEY_SECRET,
+      });
+
+      const options = {
+        amount: amount * 100, // Razorpay expects amount in paise
+        currency: "INR",
+        receipt: `order_${orderId}_${Date.now()}`,
+      };
+
+      const razorpayOrder = await razorpay.orders.create(options);
+      
+      // Update order with Razorpay order ID
+      if (orderId) {
+        await storage.updateOrderRazorpayId(orderId, razorpayOrder.id);
+      }
+
+      res.json({
+        id: razorpayOrder.id,
+        amount: razorpayOrder.amount,
+        currency: razorpayOrder.currency,
+        key: process.env.RAZORPAY_KEY_ID,
+      });
+    } catch (error) {
+      console.error("Razorpay order creation error:", error);
+      res.status(500).json({ error: "Failed to create payment order" });
+    }
+  });
+
+  // Verify Razorpay payment
+  app.post("/api/payment/verify", async (req, res) => {
+    try {
+      const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+
+      // In production, verify signature using Razorpay's utility
+      if (process.env.RAZORPAY_KEY_SECRET) {
+        const crypto = require("crypto");
+        const expectedSignature = crypto
+          .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+          .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+          .digest("hex");
+
+        if (expectedSignature !== razorpay_signature) {
+          return res.status(400).json({ error: "Invalid payment signature" });
+        }
+      }
+
+      // Update order payment status
+      const order = await storage.updateOrderPayment(orderId, "paid", razorpay_payment_id);
+      if (!order) {
+        return res.status(404).json({ error: "Order not found" });
+      }
+
+      res.json({ success: true, order });
+    } catch (error) {
+      console.error("Payment verification error:", error);
+      res.status(500).json({ error: "Payment verification failed" });
+    }
+  });
+
+  // ============ TABLE ROUTES ============
+
   app.get("/api/tables", async (req, res) => {
     try {
       const tables = await storage.getTables();
@@ -142,13 +398,11 @@ export async function registerRoutes(
       const tableNumberSchema = z.object({ tableNumber: z.number().min(1) });
       const { tableNumber } = tableNumberSchema.parse(req.body);
       
-      // Check if table number already exists
       const existing = await storage.getTableByNumber(tableNumber);
       if (existing) {
         return res.status(400).json({ error: "Table number already exists" });
       }
       
-      // Generate unique QR code ID
       const qrCodeId = randomUUID().slice(0, 8);
       
       const table = await storage.createTable({
@@ -181,7 +435,6 @@ export async function registerRoutes(
     }
   });
 
-  // QR Code generation endpoint
   app.get("/api/tables/:id/qrcode", async (req, res) => {
     try {
       const id = parseInt(req.params.id, 10);
@@ -193,7 +446,6 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Table not found" });
       }
       
-      // Generate QR code URL pointing to the menu with this table's QR code ID
       const baseUrl = req.protocol + "://" + req.get("host");
       const menuUrl = `${baseUrl}/table/${table.qrCodeId}`;
       

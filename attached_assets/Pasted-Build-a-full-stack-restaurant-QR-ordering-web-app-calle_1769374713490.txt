@@ -1,0 +1,183 @@
+Build a full-stack restaurant QR ordering web app called “Skip the Queue”.
+
+The goal is: Customers scan a QR code placed on a table, open the digital menu instantly, add food items to cart, and place an order without waiting in a physical queue.
+
+Tech Stack:
+- Frontend: React (Vite)
+- Backend: Node.js + Express
+- Database: MongoDB
+- Authentication: JWT-based Login/Signup
+- Payment Gateway: Razorpay (UPI + Debit Card + Credit Card)
+
+---------------------------------------------------
+CORE FRONTEND FEATURES (VERY IMPORTANT)
+---------------------------------------------------
+
+1. Mobile-Friendly Menu UI
+- The menu must look clean and modern for phone users.
+- Display food items in a list/card format.
+
+Each food item should show:
+- Name (example: Dosa, Paneer Tikka)
+- Price in INR (₹)
+- Veg/Non-Veg label
+- Add-to-cart (+) button
+
+2. Veg / Non-Veg Toggle Filter
+At the top of the menu page, include a toggle or tabs:
+
+[ Veg Only ]   [ Non-Veg Only ]   [ All ]
+
+Behavior:
+- Veg Only → show only vegetarian items
+- Non-Veg Only → show only non-veg items
+- All → show everything
+
+3. Cart + Checkout Page
+- User can view selected items
+- Update quantities
+- See total price in ₹ INR
+
+---------------------------------------------------
+AUTHENTICATION (LOGIN/SIGNUP REQUIRED)
+---------------------------------------------------
+
+4. User Signup + Login System
+Users must create an account before placing orders.
+
+Pages required:
+- Signup Page (name, email, password)
+- Login Page (email, password)
+
+Backend requirements:
+- Password hashing using bcrypt
+- JWT token authentication
+- Store logged-in user session on frontend
+
+Important rule:
+- Customers can browse the menu without login
+- BUT must login/signup before placing an order
+
+If user clicks “Place Order” while not logged in:
+→ Redirect to Login page
+
+User Model:
+{
+  name: String,
+  email: String,
+  password: String (hashed),
+  createdAt: Date
+}
+
+---------------------------------------------------
+PAYMENT FLOW (REQUIRED)
+---------------------------------------------------
+
+5. Payment Choice Before Final Order Placement
+When the customer clicks “Place Order”, ask:
+
+“How would you like to pay?”
+
+Options:
+1. Pay Online
+2. Pay at Counter
+
+6. Pay at Counter Option
+- If selected, order is placed without online payment
+- Payment status should be: "Pending Payment (Cash)"
+
+7. Online Payment Option (Razorpay Integration)
+If user selects Pay Online:
+
+- Show payment methods:
+   - UPI
+   - Debit Card
+   - Credit Card
+
+Integrate Razorpay Checkout:
+
+Frontend Flow:
+- Open Razorpay payment popup
+- On successful payment → confirm order
+- On failure → show error message
+
+Backend Flow:
+- Create Razorpay order using Razorpay API
+- Verify payment signature after success
+
+---------------------------------------------------
+BACKEND + DATABASE REQUIREMENTS
+---------------------------------------------------
+
+MongoDB Models:
+
+FoodItem:
+{
+  name: String,
+  price: Number,
+  type: "veg" | "nonveg",
+  category: String
+}
+
+Order:
+{
+  userId: ObjectId (linked to User),
+  tableNumber: Number,
+  items: [{ foodId, quantity }],
+  totalAmount: Number,
+  paymentMode: "Online" | "Cash",
+  paymentStatus: "Paid" | "Pending",
+  orderStatus: "Pending" | "Preparing" | "Served",
+  createdAt: Date
+}
+
+Table:
+{
+  tableNumber: Number,
+  qrId: String
+}
+
+APIs Needed:
+- POST /api/auth/signup
+- POST /api/auth/login
+- GET /api/menu
+- POST /api/orders (protected route, only logged-in users)
+- GET /api/orders (Owner Dashboard)
+- POST /api/payment/create-order (Razorpay)
+- POST /api/payment/verify
+
+---------------------------------------------------
+OWNER DASHBOARD (BASIC)
+---------------------------------------------------
+
+Create an Owner/Admin page that shows all incoming orders with:
+
+- Customer name/email
+- Table number
+- Items ordered
+- Total amount in ₹
+- Payment mode (Online/Cash)
+- Payment status
+- Order status
+
+---------------------------------------------------
+UI EXTRA FEATURES
+---------------------------------------------------
+
+- Dark Mode / Light Mode toggle (optional but useful)
+- Order Success screen after placing order
+- Smooth, minimal modern design
+
+---------------------------------------------------
+IMPORTANT OUTPUT
+---------------------------------------------------
+
+Generate the complete working project codebase with:
+- React frontend
+- Express backend
+- MongoDB integration
+- Login/Signup + JWT authentication
+- Razorpay payment integration
+- Veg/Non-Veg filtering
+- INR currency formatting everywhere (₹)
+- Clear setup instructions for running inside Replit

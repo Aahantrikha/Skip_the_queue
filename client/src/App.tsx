@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/lib/theme-context";
 import { CartProvider } from "@/lib/cart-context";
+import { AuthProvider } from "@/lib/auth-context";
 import { BottomNav } from "@/components/bottom-nav";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
@@ -12,6 +13,8 @@ import MenuPage from "@/pages/menu";
 import DashboardPage from "@/pages/dashboard";
 import CheckoutPage from "@/pages/checkout";
 import OrderSuccessPage from "@/pages/order-success";
+import LoginPage from "@/pages/login";
+import SignupPage from "@/pages/signup";
 import type { RestaurantTable } from "@shared/schema";
 
 function MenuWithTable() {
@@ -61,6 +64,18 @@ function OrderSuccessWithId() {
   return <OrderSuccessPage orderId={orderId} />;
 }
 
+function LoginWithRedirect() {
+  const searchParams = new URLSearchParams(window.location.search);
+  const redirect = searchParams.get("redirect") || undefined;
+  return <LoginPage redirectTo={redirect} />;
+}
+
+function SignupWithRedirect() {
+  const searchParams = new URLSearchParams(window.location.search);
+  const redirect = searchParams.get("redirect") || undefined;
+  return <SignupPage redirectTo={redirect} />;
+}
+
 function Router() {
   return (
     <Switch>
@@ -72,6 +87,8 @@ function Router() {
       <Route path="/table/:qrCodeId" component={MenuWithQrCode} />
       <Route path="/checkout/:tableNumber" component={CheckoutWithTable} />
       <Route path="/order-success/:orderId" component={OrderSuccessWithId} />
+      <Route path="/login" component={LoginWithRedirect} />
+      <Route path="/signup" component={SignupWithRedirect} />
       <Route path="/dashboard" component={DashboardPage} />
       <Route component={NotFound} />
     </Switch>
@@ -91,12 +108,14 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <CartProvider>
-          <TooltipProvider>
-            <Toaster />
-            <AppContent />
-          </TooltipProvider>
-        </CartProvider>
+        <AuthProvider>
+          <CartProvider>
+            <TooltipProvider>
+              <Toaster />
+              <AppContent />
+            </TooltipProvider>
+          </CartProvider>
+        </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

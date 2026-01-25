@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
+import { formatINR } from "@/lib/utils";
+import { FoodTypeBadge } from "@/components/food-type-filter";
 import type { Order } from "@shared/schema";
-import { CheckCircle, Clock, ChefHat, Home, UtensilsCrossed } from "lucide-react";
+import { CheckCircle, Clock, ChefHat, Home, UtensilsCrossed, CreditCard, Banknote } from "lucide-react";
 
 interface OrderSuccessPageProps {
   orderId: number;
@@ -104,8 +106,24 @@ export default function OrderSuccessPage({ orderId }: OrderSuccessPageProps) {
               <span className="font-medium">{order.items.length}</span>
             </div>
             <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Payment</span>
+              <span className="font-medium flex items-center gap-1">
+                {order.paymentMode === "online" ? (
+                  <><CreditCard className="h-3 w-3" /> Online</>
+                ) : (
+                  <><Banknote className="h-3 w-3" /> At Counter</>
+                )}
+              </span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Payment Status</span>
+              <Badge variant={order.paymentStatus === "paid" ? "default" : "secondary"}>
+                {order.paymentStatus === "paid" ? "Paid" : "Pending"}
+              </Badge>
+            </div>
+            <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Total</span>
-              <span className="font-bold text-primary">${order.total.toFixed(2)}</span>
+              <span className="font-bold text-primary">{formatINR(order.total)}</span>
             </div>
           </div>
 
@@ -120,11 +138,12 @@ export default function OrderSuccessPage({ orderId }: OrderSuccessPageProps) {
           <div className="border-t pt-4 space-y-3">
             <h3 className="font-semibold text-left">Order Items</h3>
             {order.items.map((item, index) => (
-              <div key={index} className="flex justify-between text-sm">
-                <span className="text-muted-foreground">
+              <div key={index} className="flex justify-between items-center text-sm">
+                <span className="text-muted-foreground flex items-center gap-2">
+                  {item.type && <FoodTypeBadge type={item.type} />}
                   {item.quantity}x {item.name}
                 </span>
-                <span>${(item.price * item.quantity).toFixed(2)}</span>
+                <span>{formatINR(item.price * item.quantity)}</span>
               </div>
             ))}
           </div>

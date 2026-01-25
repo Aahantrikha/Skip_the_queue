@@ -13,6 +13,8 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { useCart } from "@/lib/cart-context";
+import { formatINR } from "@/lib/utils";
+import { FoodTypeBadge } from "@/components/food-type-filter";
 
 interface CartSheetProps {
   onCheckout: () => void;
@@ -75,7 +77,7 @@ export function CartSheet({ onCheckout }: CartSheetProps) {
                     className="flex gap-3"
                     data-testid={`cart-item-${item.menuItem.id}`}
                   >
-                    <div className="w-16 h-16 rounded-md bg-muted overflow-hidden flex-shrink-0">
+                    <div className="w-16 h-16 rounded-md bg-muted overflow-hidden flex-shrink-0 relative">
                       {item.menuItem.image ? (
                         <img
                           src={item.menuItem.image}
@@ -89,13 +91,16 @@ export function CartSheet({ onCheckout }: CartSheetProps) {
                           </span>
                         </div>
                       )}
+                      <div className="absolute top-0.5 left-0.5">
+                        <FoodTypeBadge type={item.menuItem.type} />
+                      </div>
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4 className="font-medium text-sm truncate">
                         {item.menuItem.name}
                       </h4>
                       <p className="text-primary font-semibold text-sm">
-                        ${(item.menuItem.price * item.quantity).toFixed(2)}
+                        {formatINR(item.menuItem.price * item.quantity)}
                       </p>
                       <div className="flex items-center gap-2 mt-1">
                         <Button
@@ -150,7 +155,7 @@ export function CartSheet({ onCheckout }: CartSheetProps) {
               <div className="flex items-center justify-between mb-4">
                 <span className="text-muted-foreground">Total</span>
                 <span className="text-xl font-bold text-primary">
-                  ${total.toFixed(2)}
+                  {formatINR(total)}
                 </span>
               </div>
               <SheetFooter>

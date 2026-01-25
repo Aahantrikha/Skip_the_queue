@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { MenuItem } from "@shared/schema";
 import { useCart } from "@/lib/cart-context";
+import { formatINR } from "@/lib/utils";
+import { FoodTypeBadge } from "@/components/food-type-filter";
 import { useState } from "react";
 
 interface MenuItemCardProps {
@@ -47,6 +49,9 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
             </span>
           </div>
         )}
+        <div className="absolute top-2 left-2">
+          <FoodTypeBadge type={item.type} />
+        </div>
       </div>
       <div className="p-4 flex flex-col flex-1 gap-2">
         <div className="flex items-start justify-between gap-2">
@@ -54,7 +59,7 @@ export function MenuItemCard({ item }: MenuItemCardProps) {
             {item.name}
           </h3>
           <span className="font-bold text-primary whitespace-nowrap">
-            ${item.price.toFixed(2)}
+            {formatINR(item.price)}
           </span>
         </div>
         <p className="text-sm text-muted-foreground line-clamp-2 flex-1">
