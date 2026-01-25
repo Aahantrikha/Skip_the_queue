@@ -1,6 +1,6 @@
 import { Switch, Route, useRoute } from "wouter";
 import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/lib/theme-context";
@@ -10,11 +10,55 @@ import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import MenuPage from "@/pages/menu";
 import DashboardPage from "@/pages/dashboard";
+import CheckoutPage from "@/pages/checkout";
+import OrderSuccessPage from "@/pages/order-success";
+import type { RestaurantTable } from "@shared/schema";
 
 function MenuWithTable() {
   const [, params] = useRoute("/menu/:tableNumber");
   const tableNumber = params?.tableNumber ? parseInt(params.tableNumber, 10) : undefined;
   return <MenuPage tableNumber={tableNumber} />;
+}
+
+function MenuWithQrCode() {
+  const [, params] = useRoute("/table/:qrCodeId");
+  const qrCodeId = params?.qrCodeId;
+  
+  const { data: table, isLoading } = useQuery<RestaurantTable>({
+    queryKey: ["/api/tables/qr", qrCodeId],
+    queryFn: async () => {
+      const response = await fetch(`/api/tables/qr/${qrCodeId}`);
+      if (!response.ok) throw new Error("Table not found");
+      return response.json();
+    },
+    enabled: !!qrCodeId,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-pulse text-muted-foreground">Loading...</div>
+      </div>
+    );
+  }
+
+  if (!table) {
+    return <NotFound />;
+  }
+
+  return <MenuPage tableNumber={table.tableNumber} />;
+}
+
+function CheckoutWithTable() {
+  const [, params] = useRoute("/checkout/:tableNumber");
+  const tableNumber = params?.tableNumber ? parseInt(params.tableNumber, 10) : 0;
+  return <CheckoutPage tableNumber={tableNumber} />;
+}
+
+function OrderSuccessWithId() {
+  const [, params] = useRoute("/order-success/:orderId");
+  const orderId = params?.orderId ? parseInt(params.orderId, 10) : 0;
+  return <OrderSuccessPage orderId={orderId} />;
 }
 
 function Router() {
@@ -25,6 +69,9 @@ function Router() {
         <MenuPage />
       </Route>
       <Route path="/menu/:tableNumber" component={MenuWithTable} />
+      <Route path="/table/:qrCodeId" component={MenuWithQrCode} />
+      <Route path="/checkout/:tableNumber" component={CheckoutWithTable} />
+      <Route path="/order-success/:orderId" component={OrderSuccessWithId} />
       <Route path="/dashboard" component={DashboardPage} />
       <Route component={NotFound} />
     </Switch>

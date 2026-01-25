@@ -7,7 +7,7 @@ import { formatDistanceToNow } from "date-fns";
 
 interface OrderCardProps {
   order: Order;
-  onUpdateStatus: (orderId: string, status: OrderStatus) => void;
+  onUpdateStatus: (orderId: number, status: OrderStatus) => void;
   isUpdating: boolean;
 }
 
@@ -36,7 +36,7 @@ const statusConfig: Record<
 };
 
 export function OrderCard({ order, onUpdateStatus, isUpdating }: OrderCardProps) {
-  const config = statusConfig[order.status];
+  const config = statusConfig[order.status as OrderStatus];
   const StatusIcon = config.icon;
   const createdAt = new Date(order.createdAt);
 
@@ -46,7 +46,7 @@ export function OrderCard({ order, onUpdateStatus, isUpdating }: OrderCardProps)
     return null;
   };
 
-  const nextStatus = getNextStatus(order.status);
+  const nextStatus = getNextStatus(order.status as OrderStatus);
 
   return (
     <Card

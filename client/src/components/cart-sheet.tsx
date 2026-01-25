@@ -15,11 +15,10 @@ import { Separator } from "@/components/ui/separator";
 import { useCart } from "@/lib/cart-context";
 
 interface CartSheetProps {
-  onPlaceOrder: () => void;
-  isPlacingOrder: boolean;
+  onCheckout: () => void;
 }
 
-export function CartSheet({ onPlaceOrder, isPlacingOrder }: CartSheetProps) {
+export function CartSheet({ onCheckout }: CartSheetProps) {
   const { items, updateQuantity, removeItem, getTotal, getItemCount } =
     useCart();
   const itemCount = getItemCount();
@@ -52,7 +51,7 @@ export function CartSheet({ onPlaceOrder, isPlacingOrder }: CartSheetProps) {
             Your Order
           </SheetTitle>
           <SheetDescription>
-            Review your items and place your order
+            Review your items and proceed to checkout
           </SheetDescription>
         </SheetHeader>
 
@@ -158,11 +157,10 @@ export function CartSheet({ onPlaceOrder, isPlacingOrder }: CartSheetProps) {
                 <Button
                   className="w-full"
                   size="lg"
-                  onClick={onPlaceOrder}
-                  disabled={isPlacingOrder}
-                  data-testid="button-place-order"
+                  onClick={onCheckout}
+                  data-testid="button-checkout"
                 >
-                  {isPlacingOrder ? "Placing Order..." : "Place Order"}
+                  Proceed to Checkout
                 </Button>
               </SheetFooter>
             </div>

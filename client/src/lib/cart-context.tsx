@@ -1,11 +1,16 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
-import type { CartItem, MenuItem } from "@shared/schema";
+import type { MenuItem } from "@shared/schema";
+
+interface CartItem {
+  menuItem: MenuItem;
+  quantity: number;
+}
 
 interface CartContextType {
   items: CartItem[];
   addItem: (menuItem: MenuItem) => void;
-  removeItem: (menuItemId: string) => void;
-  updateQuantity: (menuItemId: string, quantity: number) => void;
+  removeItem: (menuItemId: number) => void;
+  updateQuantity: (menuItemId: number, quantity: number) => void;
   clearCart: () => void;
   getTotal: () => number;
   getItemCount: () => number;
@@ -32,15 +37,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const removeItem = useCallback((menuItemId: string) => {
+  const removeItem = useCallback((menuItemId: number) => {
     setItems((prevItems) =>
       prevItems.filter((item) => item.menuItem.id !== menuItemId)
     );
   }, []);
 
-  const updateQuantity = useCallback((menuItemId: string, quantity: number) => {
+  const updateQuantity = useCallback((menuItemId: number, quantity: number) => {
     if (quantity < 1) {
-      removeItem(menuItemId);
+      setItems((prevItems) =>
+        prevItems.filter((item) => item.menuItem.id !== menuItemId)
+      );
       return;
     }
     setItems((prevItems) =>
@@ -48,7 +55,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         item.menuItem.id === menuItemId ? { ...item, quantity } : item
       )
     );
-  }, [removeItem]);
+  }, []);
 
   const clearCart = useCallback(() => {
     setItems([]);

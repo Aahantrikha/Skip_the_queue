@@ -1,210 +1,231 @@
-import { randomUUID } from "crypto";
-import type { MenuItem, InsertMenuItem, Order, InsertOrder, OrderStatus } from "@shared/schema";
+import { 
+  menuItems, 
+  orders, 
+  restaurantTables,
+  type MenuItem, 
+  type InsertMenuItem, 
+  type Order, 
+  type InsertOrder, 
+  type OrderStatus,
+  type RestaurantTable,
+  type InsertTable,
+  type OrderItem
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   // Menu Items
   getMenuItems(): Promise<MenuItem[]>;
-  getMenuItem(id: string): Promise<MenuItem | undefined>;
+  getMenuItem(id: number): Promise<MenuItem | undefined>;
   createMenuItem(item: InsertMenuItem): Promise<MenuItem>;
-  updateMenuItem(id: string, item: Partial<InsertMenuItem>): Promise<MenuItem | undefined>;
-  deleteMenuItem(id: string): Promise<boolean>;
+  updateMenuItem(id: number, item: Partial<InsertMenuItem>): Promise<MenuItem | undefined>;
+  deleteMenuItem(id: number): Promise<boolean>;
 
   // Orders
   getOrders(): Promise<Order[]>;
-  getOrder(id: string): Promise<Order | undefined>;
+  getOrder(id: number): Promise<Order | undefined>;
   createOrder(order: InsertOrder): Promise<Order>;
-  updateOrderStatus(id: string, status: OrderStatus): Promise<Order | undefined>;
+  updateOrderStatus(id: number, status: OrderStatus): Promise<Order | undefined>;
+
+  // Tables
+  getTables(): Promise<RestaurantTable[]>;
+  getTable(id: number): Promise<RestaurantTable | undefined>;
+  getTableByQrCode(qrCodeId: string): Promise<RestaurantTable | undefined>;
+  getTableByNumber(tableNumber: number): Promise<RestaurantTable | undefined>;
+  createTable(table: InsertTable): Promise<RestaurantTable>;
+  updateTable(id: number, table: Partial<InsertTable>): Promise<RestaurantTable | undefined>;
+  deleteTable(id: number): Promise<boolean>;
+
+  // Seeding
+  seedMenuItems(): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private menuItems: Map<string, MenuItem>;
-  private orders: Map<string, Order>;
-
-  constructor() {
-    this.menuItems = new Map();
-    this.orders = new Map();
-    this.seedMenuItems();
+export class DatabaseStorage implements IStorage {
+  // Menu Items
+  async getMenuItems(): Promise<MenuItem[]> {
+    return await db.select().from(menuItems);
   }
 
-  private seedMenuItems() {
+  async getMenuItem(id: number): Promise<MenuItem | undefined> {
+    const [item] = await db.select().from(menuItems).where(eq(menuItems.id, id));
+    return item || undefined;
+  }
+
+  async createMenuItem(item: InsertMenuItem): Promise<MenuItem> {
+    const [menuItem] = await db.insert(menuItems).values(item).returning();
+    return menuItem;
+  }
+
+  async updateMenuItem(id: number, item: Partial<InsertMenuItem>): Promise<MenuItem | undefined> {
+    const [updated] = await db.update(menuItems).set(item).where(eq(menuItems.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteMenuItem(id: number): Promise<boolean> {
+    const result = await db.delete(menuItems).where(eq(menuItems.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Orders
+  async getOrders(): Promise<Order[]> {
+    const result = await db.select().from(orders).orderBy(desc(orders.createdAt));
+    return result as Order[];
+  }
+
+  async getOrder(id: number): Promise<Order | undefined> {
+    const [order] = await db.select().from(orders).where(eq(orders.id, id));
+    return order as Order | undefined;
+  }
+
+  async createOrder(insertOrder: InsertOrder): Promise<Order> {
+    const total = insertOrder.items.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0
+    );
+    const [order] = await db.insert(orders).values({
+      tableNumber: insertOrder.tableNumber,
+      items: insertOrder.items,
+      status: "pending",
+      total,
+    }).returning();
+    return order as Order;
+  }
+
+  async updateOrderStatus(id: number, status: OrderStatus): Promise<Order | undefined> {
+    const [updated] = await db.update(orders).set({ status }).where(eq(orders.id, id)).returning();
+    return updated as Order | undefined;
+  }
+
+  // Tables
+  async getTables(): Promise<RestaurantTable[]> {
+    return await db.select().from(restaurantTables);
+  }
+
+  async getTable(id: number): Promise<RestaurantTable | undefined> {
+    const [table] = await db.select().from(restaurantTables).where(eq(restaurantTables.id, id));
+    return table || undefined;
+  }
+
+  async getTableByQrCode(qrCodeId: string): Promise<RestaurantTable | undefined> {
+    const [table] = await db.select().from(restaurantTables).where(eq(restaurantTables.qrCodeId, qrCodeId));
+    return table || undefined;
+  }
+
+  async getTableByNumber(tableNumber: number): Promise<RestaurantTable | undefined> {
+    const [table] = await db.select().from(restaurantTables).where(eq(restaurantTables.tableNumber, tableNumber));
+    return table || undefined;
+  }
+
+  async createTable(table: InsertTable): Promise<RestaurantTable> {
+    const [created] = await db.insert(restaurantTables).values(table).returning();
+    return created;
+  }
+
+  async updateTable(id: number, table: Partial<InsertTable>): Promise<RestaurantTable | undefined> {
+    const [updated] = await db.update(restaurantTables).set(table).where(eq(restaurantTables.id, id)).returning();
+    return updated || undefined;
+  }
+
+  async deleteTable(id: number): Promise<boolean> {
+    const result = await db.delete(restaurantTables).where(eq(restaurantTables.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Seed menu items
+  async seedMenuItems(): Promise<void> {
+    const existingItems = await db.select().from(menuItems);
+    if (existingItems.length > 0) return;
+
     const sampleItems: InsertMenuItem[] = [
       {
-        name: "Crispy Spring Rolls",
-        description: "Golden fried vegetable spring rolls served with sweet chili sauce",
+        name: "Masala Dosa",
+        description: "Crispy rice crepe filled with spiced potato masala, served with sambar and chutney",
         price: 8.99,
-        category: "Appetizers",
-        available: true,
-      },
-      {
-        name: "Garlic Butter Shrimp",
-        description: "Succulent shrimp sautéed in garlic butter with fresh herbs",
-        price: 12.99,
-        category: "Appetizers",
-        available: true,
-      },
-      {
-        name: "Chicken Wings",
-        description: "Crispy buffalo wings with blue cheese dipping sauce",
-        price: 10.99,
-        category: "Appetizers",
-        available: true,
-      },
-      {
-        name: "Grilled Salmon",
-        description: "Fresh Atlantic salmon with lemon butter sauce and seasonal vegetables",
-        price: 24.99,
         category: "Main Course",
         available: true,
       },
       {
-        name: "Beef Tenderloin",
-        description: "Premium aged beef tenderloin with red wine reduction and mashed potatoes",
-        price: 32.99,
-        category: "Main Course",
+        name: "Idli Sambar",
+        description: "Steamed rice cakes served with lentil soup and coconut chutney",
+        price: 6.99,
+        category: "Appetizers",
         available: true,
       },
       {
-        name: "Chicken Parmesan",
-        description: "Breaded chicken breast with marinara sauce and melted mozzarella",
-        price: 18.99,
-        category: "Main Course",
+        name: "Vada",
+        description: "Crispy fried lentil donuts served with sambar and chutney",
+        price: 5.99,
+        category: "Appetizers",
         available: true,
       },
       {
-        name: "Vegetable Stir Fry",
-        description: "Fresh seasonal vegetables in a savory soy ginger sauce with steamed rice",
+        name: "Butter Chicken",
+        description: "Tender chicken in creamy tomato sauce with aromatic spices",
         price: 14.99,
         category: "Main Course",
         available: true,
       },
       {
-        name: "Mushroom Risotto",
-        description: "Creamy arborio rice with wild mushrooms and parmesan",
-        price: 16.99,
+        name: "Paneer Tikka",
+        description: "Marinated cottage cheese cubes grilled to perfection",
+        price: 12.99,
+        category: "Appetizers",
+        available: true,
+      },
+      {
+        name: "Biryani",
+        description: "Fragrant basmati rice layered with spiced vegetables and aromatic herbs",
+        price: 13.99,
         category: "Main Course",
         available: true,
       },
       {
-        name: "Chocolate Lava Cake",
-        description: "Warm chocolate cake with molten center and vanilla ice cream",
-        price: 9.99,
+        name: "Naan Bread",
+        description: "Freshly baked Indian flatbread from the tandoor",
+        price: 3.99,
+        category: "Appetizers",
+        available: true,
+      },
+      {
+        name: "Gulab Jamun",
+        description: "Soft milk dumplings soaked in rose-scented sugar syrup",
+        price: 5.99,
         category: "Desserts",
         available: true,
       },
       {
-        name: "Tiramisu",
-        description: "Classic Italian dessert with espresso-soaked ladyfingers and mascarpone",
-        price: 8.99,
+        name: "Rasmalai",
+        description: "Soft cheese patties in sweetened saffron milk",
+        price: 6.99,
         category: "Desserts",
         available: true,
       },
       {
-        name: "Cheesecake",
-        description: "New York style cheesecake with fresh berry compote",
-        price: 8.99,
-        category: "Desserts",
-        available: true,
-      },
-      {
-        name: "Fresh Lemonade",
-        description: "House-made lemonade with fresh mint",
+        name: "Mango Lassi",
+        description: "Refreshing yogurt smoothie blended with sweet mango",
         price: 4.99,
         category: "Beverages",
         available: true,
       },
       {
-        name: "Iced Coffee",
-        description: "Cold brew coffee served over ice with your choice of milk",
-        price: 5.49,
+        name: "Masala Chai",
+        description: "Traditional spiced Indian tea with milk",
+        price: 3.49,
         category: "Beverages",
         available: true,
       },
       {
-        name: "Tropical Smoothie",
-        description: "Blend of mango, pineapple, and coconut milk",
-        price: 6.99,
-        category: "Beverages",
-        available: true,
-      },
-      {
-        name: "Sparkling Water",
-        description: "Refreshing sparkling mineral water",
+        name: "Fresh Lime Soda",
+        description: "Refreshing lime juice with soda water",
         price: 2.99,
         category: "Beverages",
         available: true,
       },
     ];
 
-    sampleItems.forEach((item) => {
-      const id = randomUUID();
-      this.menuItems.set(id, { ...item, id });
-    });
-  }
-
-  // Menu Items
-  async getMenuItems(): Promise<MenuItem[]> {
-    return Array.from(this.menuItems.values());
-  }
-
-  async getMenuItem(id: string): Promise<MenuItem | undefined> {
-    return this.menuItems.get(id);
-  }
-
-  async createMenuItem(item: InsertMenuItem): Promise<MenuItem> {
-    const id = randomUUID();
-    const menuItem: MenuItem = { ...item, id };
-    this.menuItems.set(id, menuItem);
-    return menuItem;
-  }
-
-  async updateMenuItem(id: string, item: Partial<InsertMenuItem>): Promise<MenuItem | undefined> {
-    const existing = this.menuItems.get(id);
-    if (!existing) return undefined;
-    const updated = { ...existing, ...item };
-    this.menuItems.set(id, updated);
-    return updated;
-  }
-
-  async deleteMenuItem(id: string): Promise<boolean> {
-    return this.menuItems.delete(id);
-  }
-
-  // Orders
-  async getOrders(): Promise<Order[]> {
-    return Array.from(this.orders.values()).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-  }
-
-  async getOrder(id: string): Promise<Order | undefined> {
-    return this.orders.get(id);
-  }
-
-  async createOrder(insertOrder: InsertOrder): Promise<Order> {
-    const id = randomUUID();
-    const total = insertOrder.items.reduce(
-      (sum, item) => sum + item.price * item.quantity,
-      0
-    );
-    const order: Order = {
-      id,
-      tableNumber: insertOrder.tableNumber,
-      items: insertOrder.items,
-      status: "pending",
-      total,
-      createdAt: new Date().toISOString(),
-    };
-    this.orders.set(id, order);
-    return order;
-  }
-
-  async updateOrderStatus(id: string, status: OrderStatus): Promise<Order | undefined> {
-    const existing = this.orders.get(id);
-    if (!existing) return undefined;
-    const updated = { ...existing, status };
-    this.orders.set(id, updated);
-    return updated;
+    await db.insert(menuItems).values(sampleItems);
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

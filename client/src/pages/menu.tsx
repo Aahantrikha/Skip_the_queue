@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { MenuItemCard } from "@/components/menu-item-card";
 import { CategoryTabs } from "@/components/category-tabs";
@@ -8,9 +8,7 @@ import { TableSelector } from "@/components/table-selector";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCart } from "@/lib/cart-context";
-import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { MenuItem, Category, InsertOrder, OrderItem } from "@shared/schema";
+import type { MenuItem, Category } from "@shared/schema";
 import { UtensilsCrossed } from "lucide-react";
 
 interface MenuPageProps {
@@ -22,50 +20,16 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
     initialTable || null
   );
   const [activeCategory, setActiveCategory] = useState<Category>("All");
-  const { items, clearCart, getTotal } = useCart();
-  const { toast } = useToast();
   const [, setLocation] = useLocation();
 
   const { data: menuItems, isLoading } = useQuery<MenuItem[]>({
     queryKey: ["/api/menu"],
   });
 
-  const placeOrderMutation = useMutation({
-    mutationFn: async (order: InsertOrder) => {
-      const response = await apiRequest("POST", "/api/orders", order);
-      return response.json();
-    },
-    onSuccess: () => {
-      clearCart();
-      toast({
-        title: "Order Placed!",
-        description: "Your order has been sent to the kitchen.",
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/orders"] });
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to place order. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handlePlaceOrder = () => {
-    if (!tableNumber || items.length === 0) return;
-
-    const orderItems: OrderItem[] = items.map((item) => ({
-      menuItemId: item.menuItem.id,
-      name: item.menuItem.name,
-      price: item.menuItem.price,
-      quantity: item.quantity,
-    }));
-
-    placeOrderMutation.mutate({
-      tableNumber,
-      items: orderItems,
-    });
+  const handleCheckout = () => {
+    if (tableNumber) {
+      setLocation(`/checkout/${tableNumber}`);
+    }
   };
 
   if (!tableNumber) {
@@ -94,10 +58,7 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
             </div>
             <div className="flex items-center gap-2">
               <ThemeToggle />
-              <CartSheet
-                onPlaceOrder={handlePlaceOrder}
-                isPlacingOrder={placeOrderMutation.isPending}
-              />
+              <CartSheet onCheckout={handleCheckout} />
             </div>
           </div>
           <div className="mt-4">
