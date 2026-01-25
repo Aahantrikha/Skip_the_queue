@@ -197,6 +197,71 @@ export async function registerRoutes(
     }
   });
 
+  // Create menu item (owner only)
+  app.post("/api/menu", ownerMiddleware, async (req, res) => {
+    try {
+      const menuItemData = {
+        name: req.body.name as string,
+        description: req.body.description as string,
+        price: parseFloat(req.body.price),
+        category: req.body.category as string,
+        type: (req.body.type || "veg") as string,
+        image: req.body.image || null,
+        available: req.body.available !== false,
+      };
+      
+      const item = await storage.createMenuItem(menuItemData);
+      res.status(201).json(item);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create menu item" });
+    }
+  });
+
+  // Update menu item (owner only)
+  app.patch("/api/menu/:id", ownerMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid menu item ID" });
+      }
+      
+      const updates: Record<string, any> = {};
+      if (req.body.name !== undefined) updates.name = req.body.name;
+      if (req.body.description !== undefined) updates.description = req.body.description;
+      if (req.body.price !== undefined) updates.price = parseFloat(req.body.price);
+      if (req.body.category !== undefined) updates.category = req.body.category;
+      if (req.body.type !== undefined) updates.type = req.body.type;
+      if (req.body.image !== undefined) updates.image = req.body.image;
+      if (req.body.available !== undefined) updates.available = req.body.available;
+      
+      const item = await storage.updateMenuItem(id, updates);
+      if (!item) {
+        return res.status(404).json({ error: "Menu item not found" });
+      }
+      res.json(item);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update menu item" });
+    }
+  });
+
+  // Delete menu item (owner only)
+  app.delete("/api/menu/:id", ownerMiddleware, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id, 10);
+      if (isNaN(id)) {
+        return res.status(400).json({ error: "Invalid menu item ID" });
+      }
+      
+      const deleted = await storage.deleteMenuItem(id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Menu item not found" });
+      }
+      res.json({ message: "Menu item deleted" });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete menu item" });
+    }
+  });
+
   // ============ ORDER ROUTES ============
 
   // Get all orders (owner only - for dashboard)

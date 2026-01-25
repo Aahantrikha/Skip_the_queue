@@ -14,12 +14,15 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { formatINR } from "@/lib/utils";
-import type { Order, OrderStatus, RestaurantTable } from "@shared/schema";
-import { ChefHat, RefreshCw, Clock, CheckCircle, Utensils, QrCode, Plus, Trash2, Download, LogOut, Lock, BarChart3, TrendingUp, IndianRupee } from "lucide-react";
+import type { Order, OrderStatus, RestaurantTable, MenuItem } from "@shared/schema";
+import { ChefHat, RefreshCw, Clock, CheckCircle, Utensils, QrCode, Plus, Trash2, Download, LogOut, Lock, BarChart3, TrendingUp, IndianRupee, UtensilsCrossed, Pencil, ToggleLeft, ToggleRight } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, Legend } from "recharts";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 
 type FilterStatus = "all" | OrderStatus;
-type TabView = "orders" | "tables" | "analytics";
+type TabView = "orders" | "tables" | "analytics" | "menu";
 
 export default function DashboardPage() {
   const [filter, setFilter] = useState<FilterStatus>("all");
@@ -27,6 +30,20 @@ export default function DashboardPage() {
   const [newTableNumber, setNewTableNumber] = useState("");
   const [isAddTableOpen, setIsAddTableOpen] = useState(false);
   const [selectedQrCode, setSelectedQrCode] = useState<{ qrCode: string; url: string; tableNumber: number } | null>(null);
+  
+  // Menu management state
+  const [isAddMenuItemOpen, setIsAddMenuItemOpen] = useState(false);
+  const [editingMenuItem, setEditingMenuItem] = useState<MenuItem | null>(null);
+  const [menuItemForm, setMenuItemForm] = useState({
+    name: "",
+    description: "",
+    price: "",
+    category: "Main Course",
+    type: "veg",
+    image: "",
+    available: true,
+  });
+  
   const { toast } = useToast();
   const { user, isAuthenticated, logout } = useAuth();
   const [, setLocation] = useLocation();
@@ -48,6 +65,11 @@ export default function DashboardPage() {
 
   const { data: tables, isLoading: tablesLoading } = useQuery<RestaurantTable[]>({
     queryKey: ["/api/tables"],
+    enabled: isOwner,
+  });
+
+  const { data: menuItems, isLoading: menuItemsLoading } = useQuery<MenuItem[]>({
+    queryKey: ["/api/menu"],
     enabled: isOwner,
   });
 
@@ -140,6 +162,134 @@ export default function DashboardPage() {
       });
     },
   });
+
+  // Menu item mutations
+  const createMenuItemMutation = useMutation({
+    mutationFn: async (data: typeof menuItemForm) => {
+      const response = await apiRequest("POST", "/api/menu", {
+        ...data,
+        price: parseFloat(data.price),
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/menu"] });
+      setIsAddMenuItemOpen(false);
+      resetMenuItemForm();
+      toast({
+        title: "Menu Item Added",
+        description: "New dish has been added to the menu.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to add menu item.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updateMenuItemMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: typeof menuItemForm }) => {
+      const response = await apiRequest("PATCH", `/api/menu/${id}`, {
+        ...data,
+        price: parseFloat(data.price),
+      });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/menu"] });
+      setEditingMenuItem(null);
+      resetMenuItemForm();
+      toast({
+        title: "Menu Item Updated",
+        description: "The dish has been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update menu item.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const deleteMenuItemMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const response = await apiRequest("DELETE", `/api/menu/${id}`, undefined);
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/menu"] });
+      toast({
+        title: "Menu Item Deleted",
+        description: "The dish has been removed from the menu.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to delete menu item.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const toggleAvailabilityMutation = useMutation({
+    mutationFn: async ({ id, available }: { id: number; available: boolean }) => {
+      const response = await apiRequest("PATCH", `/api/menu/${id}`, { available });
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/menu"] });
+      toast({
+        title: "Availability Updated",
+        description: "Menu item availability has been updated.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update availability.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const resetMenuItemForm = () => {
+    setMenuItemForm({
+      name: "",
+      description: "",
+      price: "",
+      category: "Main Course",
+      type: "veg",
+      image: "",
+      available: true,
+    });
+  };
+
+  const handleEditMenuItem = (item: MenuItem) => {
+    setEditingMenuItem(item);
+    setMenuItemForm({
+      name: item.name,
+      description: item.description,
+      price: item.price.toString(),
+      category: item.category,
+      type: item.type,
+      image: item.image || "",
+      available: item.available,
+    });
+  };
+
+  const handleSaveMenuItem = () => {
+    if (editingMenuItem) {
+      updateMenuItemMutation.mutate({ id: editingMenuItem.id, data: menuItemForm });
+    } else {
+      createMenuItemMutation.mutate(menuItemForm);
+    }
+  };
 
   const handleUpdateStatus = (orderId: number, status: OrderStatus) => {
     updateStatusMutation.mutate({ orderId, status });
@@ -328,6 +478,17 @@ export default function DashboardPage() {
             >
               <BarChart3 className="h-4 w-4" />
               Analytics
+            </Button>
+            <Button
+              variant={activeTab === "menu" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setActiveTab("menu")}
+              className="gap-2"
+              data-testid="tab-menu"
+            >
+              <UtensilsCrossed className="h-4 w-4" />
+              Menu
+              <Badge variant="secondary">{menuItems?.length || 0}</Badge>
             </Button>
           </div>
 
@@ -654,6 +815,346 @@ export default function DashboardPage() {
                 )}
               </CardContent>
             </Card>
+          </div>
+        ) : activeTab === "menu" ? (
+          <div>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-bold">Menu Management</h2>
+              <Dialog open={isAddMenuItemOpen} onOpenChange={(open) => {
+                setIsAddMenuItemOpen(open);
+                if (!open) resetMenuItemForm();
+              }}>
+                <DialogTrigger asChild>
+                  <Button className="gap-2" data-testid="button-add-menu-item">
+                    <Plus className="h-4 w-4" />
+                    Add Dish
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Add New Dish</DialogTitle>
+                    <DialogDescription>
+                      Add a new dish to your menu. Fill in all the details below.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="name">Name</Label>
+                      <Input
+                        id="name"
+                        value={menuItemForm.name}
+                        onChange={(e) => setMenuItemForm({ ...menuItemForm, name: e.target.value })}
+                        placeholder="Butter Chicken"
+                        data-testid="input-menu-item-name"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="description">Description</Label>
+                      <Textarea
+                        id="description"
+                        value={menuItemForm.description}
+                        onChange={(e) => setMenuItemForm({ ...menuItemForm, description: e.target.value })}
+                        placeholder="Delicious creamy butter chicken..."
+                        data-testid="input-menu-item-description"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="grid gap-2">
+                        <Label htmlFor="price">Price (INR)</Label>
+                        <Input
+                          id="price"
+                          type="number"
+                          step="0.01"
+                          value={menuItemForm.price}
+                          onChange={(e) => setMenuItemForm({ ...menuItemForm, price: e.target.value })}
+                          placeholder="299"
+                          data-testid="input-menu-item-price"
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label htmlFor="category">Category</Label>
+                        <Select
+                          value={menuItemForm.category}
+                          onValueChange={(value) => setMenuItemForm({ ...menuItemForm, category: value })}
+                        >
+                          <SelectTrigger data-testid="select-menu-item-category">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="Appetizers">Appetizers</SelectItem>
+                            <SelectItem value="Main Course">Main Course</SelectItem>
+                            <SelectItem value="Desserts">Desserts</SelectItem>
+                            <SelectItem value="Beverages">Beverages</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label>Food Type</Label>
+                      <div className="flex gap-4">
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="type"
+                            value="veg"
+                            checked={menuItemForm.type === "veg"}
+                            onChange={(e) => setMenuItemForm({ ...menuItemForm, type: e.target.value })}
+                            className="accent-green-600"
+                          />
+                          <span className="text-sm flex items-center gap-1">
+                            <span className="w-3 h-3 border-2 border-green-600 rounded-sm flex items-center justify-center">
+                              <span className="w-1.5 h-1.5 rounded-full bg-green-600" />
+                            </span>
+                            Veg
+                          </span>
+                        </label>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="radio"
+                            name="type"
+                            value="nonveg"
+                            checked={menuItemForm.type === "nonveg"}
+                            onChange={(e) => setMenuItemForm({ ...menuItemForm, type: e.target.value })}
+                            className="accent-red-600"
+                          />
+                          <span className="text-sm flex items-center gap-1">
+                            <span className="w-3 h-3 border-2 border-red-600 rounded-sm flex items-center justify-center">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
+                            </span>
+                            Non-Veg
+                          </span>
+                        </label>
+                      </div>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="image">Image URL (optional)</Label>
+                      <Input
+                        id="image"
+                        value={menuItemForm.image}
+                        onChange={(e) => setMenuItemForm({ ...menuItemForm, image: e.target.value })}
+                        placeholder="https://example.com/image.jpg"
+                        data-testid="input-menu-item-image"
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button
+                      onClick={handleSaveMenuItem}
+                      disabled={!menuItemForm.name || !menuItemForm.description || !menuItemForm.price || createMenuItemMutation.isPending}
+                      data-testid="button-save-menu-item"
+                    >
+                      {createMenuItemMutation.isPending ? "Adding..." : "Add Dish"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            {menuItemsLoading ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Card key={i} className="animate-fade-in" style={{ animationDelay: `${i * 0.05}s` }}>
+                    <CardContent className="p-4">
+                      <Skeleton className="h-6 w-3/4 mb-2" />
+                      <Skeleton className="h-4 w-full mb-2" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : menuItems && menuItems.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {menuItems.map((item, index) => (
+                  <Card 
+                    key={item.id} 
+                    className={`animate-fade-in-up ${!item.available ? 'opacity-60' : ''}`}
+                    style={{ animationDelay: `${Math.min(index * 0.05, 0.3)}s`, animationFillMode: 'forwards' }}
+                    data-testid={`card-menu-manage-${item.id}`}
+                  >
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className={`w-3 h-3 rounded-sm flex items-center justify-center border-2 ${item.type === 'veg' ? 'border-green-600' : 'border-red-600'}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${item.type === 'veg' ? 'bg-green-600' : 'bg-red-600'}`} />
+                          </span>
+                          <h3 className="font-semibold line-clamp-1">{item.name}</h3>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleEditMenuItem(item)}
+                            data-testid={`button-edit-menu-${item.id}`}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => deleteMenuItemMutation.mutate(item.id)}
+                            disabled={deleteMenuItemMutation.isPending}
+                            data-testid={`button-delete-menu-${item.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                      <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{item.description}</p>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-primary">{formatINR(item.price)}</span>
+                          <Badge variant="secondary" className="text-xs">{item.category}</Badge>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-muted-foreground">{item.available ? 'Available' : 'Unavailable'}</span>
+                          <Switch
+                            checked={item.available}
+                            onCheckedChange={(checked) => toggleAvailabilityMutation.mutate({ id: item.id, available: checked })}
+                            data-testid={`switch-available-${item.id}`}
+                          />
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12">
+                <div className="w-20 h-20 mx-auto rounded-full bg-muted flex items-center justify-center mb-4">
+                  <UtensilsCrossed className="h-10 w-10 text-muted-foreground" />
+                </div>
+                <h3 className="font-semibold text-lg mb-1">No menu items yet</h3>
+                <p className="text-muted-foreground text-sm mb-4">
+                  Add your first dish to get started
+                </p>
+                <Button onClick={() => setIsAddMenuItemOpen(true)} className="gap-2">
+                  <Plus className="h-4 w-4" />
+                  Add First Dish
+                </Button>
+              </div>
+            )}
+
+            {/* Edit Menu Item Dialog */}
+            <Dialog open={!!editingMenuItem} onOpenChange={(open) => {
+              if (!open) {
+                setEditingMenuItem(null);
+                resetMenuItemForm();
+              }
+            }}>
+              <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle>Edit Dish</DialogTitle>
+                  <DialogDescription>
+                    Update the details of this dish.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="edit-name">Name</Label>
+                    <Input
+                      id="edit-name"
+                      value={menuItemForm.name}
+                      onChange={(e) => setMenuItemForm({ ...menuItemForm, name: e.target.value })}
+                      data-testid="input-edit-menu-item-name"
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="edit-description">Description</Label>
+                    <Textarea
+                      id="edit-description"
+                      value={menuItemForm.description}
+                      onChange={(e) => setMenuItemForm({ ...menuItemForm, description: e.target.value })}
+                      data-testid="input-edit-menu-item-description"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="edit-price">Price (INR)</Label>
+                      <Input
+                        id="edit-price"
+                        type="number"
+                        step="0.01"
+                        value={menuItemForm.price}
+                        onChange={(e) => setMenuItemForm({ ...menuItemForm, price: e.target.value })}
+                        data-testid="input-edit-menu-item-price"
+                      />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="edit-category">Category</Label>
+                      <Select
+                        value={menuItemForm.category}
+                        onValueChange={(value) => setMenuItemForm({ ...menuItemForm, category: value })}
+                      >
+                        <SelectTrigger data-testid="select-edit-menu-item-category">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Appetizers">Appetizers</SelectItem>
+                          <SelectItem value="Main Course">Main Course</SelectItem>
+                          <SelectItem value="Desserts">Desserts</SelectItem>
+                          <SelectItem value="Beverages">Beverages</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label>Food Type</Label>
+                    <div className="flex gap-4">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="edit-type"
+                          value="veg"
+                          checked={menuItemForm.type === "veg"}
+                          onChange={(e) => setMenuItemForm({ ...menuItemForm, type: e.target.value })}
+                          className="accent-green-600"
+                        />
+                        <span className="text-sm flex items-center gap-1">
+                          <span className="w-3 h-3 border-2 border-green-600 rounded-sm flex items-center justify-center">
+                            <span className="w-1.5 h-1.5 rounded-full bg-green-600" />
+                          </span>
+                          Veg
+                        </span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="edit-type"
+                          value="nonveg"
+                          checked={menuItemForm.type === "nonveg"}
+                          onChange={(e) => setMenuItemForm({ ...menuItemForm, type: e.target.value })}
+                          className="accent-red-600"
+                        />
+                        <span className="text-sm flex items-center gap-1">
+                          <span className="w-3 h-3 border-2 border-red-600 rounded-sm flex items-center justify-center">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-600" />
+                          </span>
+                          Non-Veg
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="edit-image">Image URL (optional)</Label>
+                    <Input
+                      id="edit-image"
+                      value={menuItemForm.image}
+                      onChange={(e) => setMenuItemForm({ ...menuItemForm, image: e.target.value })}
+                      data-testid="input-edit-menu-item-image"
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button
+                    onClick={handleSaveMenuItem}
+                    disabled={!menuItemForm.name || !menuItemForm.description || !menuItemForm.price || updateMenuItemMutation.isPending}
+                    data-testid="button-update-menu-item"
+                  >
+                    {updateMenuItemMutation.isPending ? "Updating..." : "Update Dish"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </div>
         ) : null}
       </main>

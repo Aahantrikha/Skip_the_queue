@@ -32,26 +32,26 @@ export default function HomePage() {
       <main>
         <section className="relative overflow-hidden bg-gradient-to-br from-primary/5 via-background to-secondary/5 py-16 md:py-24">
           <div className="absolute inset-0 overflow-hidden">
-            <div className="absolute -top-40 -right-40 w-80 h-80 rounded-full bg-primary/10 blur-3xl" />
-            <div className="absolute -bottom-40 -left-40 w-80 h-80 rounded-full bg-secondary/10 blur-3xl" />
+            <div className="absolute -top-40 -right-40 w-80 h-80 rounded-full bg-primary/10 blur-3xl animate-pulse-subtle" />
+            <div className="absolute -bottom-40 -left-40 w-80 h-80 rounded-full bg-secondary/10 blur-3xl animate-pulse-subtle" style={{ animationDelay: '1s' }} />
           </div>
           
           <div className="container mx-auto px-4 text-center relative z-10">
             <div className="max-w-2xl mx-auto space-y-6">
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-primary/10 to-secondary/10 border border-primary/20 text-primary text-sm font-medium">
-                <Sparkles className="h-4 w-4" />
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-primary/10 to-secondary/10 border border-primary/20 text-primary text-sm font-medium animate-fade-in-up opacity-0" style={{ animationDelay: '0.1s', animationFillMode: 'forwards' }}>
+                <Sparkles className="h-4 w-4 animate-bounce-subtle" />
                 QR-Powered Ordering
               </div>
-              <h2 className="text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-r from-primary via-orange-500 to-secondary bg-clip-text text-transparent">
+              <h2 className="text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-r from-primary via-orange-500 to-secondary bg-clip-text text-transparent animate-fade-in-up opacity-0" style={{ animationDelay: '0.2s', animationFillMode: 'forwards' }}>
                 Order Food Instantly from Your Phone
               </h2>
-              <p className="text-lg text-muted-foreground max-w-lg mx-auto">
+              <p className="text-lg text-muted-foreground max-w-lg mx-auto animate-fade-in-up opacity-0" style={{ animationDelay: '0.3s', animationFillMode: 'forwards' }}>
                 Scan, browse, order. Skip the wait and enjoy a seamless dining
                 experience without waiting in line.
               </p>
-              <div className="flex flex-col sm:flex-row gap-3 justify-center pt-4">
+              <div className="flex flex-col sm:flex-row gap-3 justify-center pt-4 animate-fade-in-up opacity-0" style={{ animationDelay: '0.4s', animationFillMode: 'forwards' }}>
                 <Link href="/menu">
-                  <Button size="lg" className="w-full sm:w-auto gap-2 rounded-xl shadow-lg" data-testid="link-view-menu">
+                  <Button size="lg" className="w-full sm:w-auto gap-2 rounded-xl shadow-lg transition-transform duration-200 hover:scale-105" data-testid="link-view-menu">
                     <UtensilsCrossed className="h-4 w-4" />
                     View Menu
                     <ArrowRight className="h-4 w-4" />
@@ -61,7 +61,7 @@ export default function HomePage() {
                   <Button
                     size="lg"
                     variant="outline"
-                    className="w-full sm:w-auto gap-2 rounded-xl"
+                    className="w-full sm:w-auto gap-2 rounded-xl transition-transform duration-200 hover:scale-105"
                     data-testid="link-dashboard"
                   >
                     <ChefHat className="h-4 w-4" />
@@ -82,7 +82,7 @@ export default function HomePage() {
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-4xl mx-auto">
-              <Card className="text-center border-0 shadow-md hover:shadow-lg transition-shadow">
+              <Card className="text-center border-0 shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-1 animate-fade-in-up opacity-0" style={{ animationDelay: '0.1s', animationFillMode: 'forwards' }}>
                 <CardContent className="pt-8 pb-6">
                   <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center mx-auto mb-4">
                     <QrCode className="h-8 w-8 text-primary" />
@@ -93,7 +93,7 @@ export default function HomePage() {
                   </p>
                 </CardContent>
               </Card>
-              <Card className="text-center border-0 shadow-md hover:shadow-lg transition-shadow">
+              <Card className="text-center border-0 shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-1 animate-fade-in-up opacity-0" style={{ animationDelay: '0.2s', animationFillMode: 'forwards' }}>
                 <CardContent className="pt-8 pb-6">
                   <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-accent/30 to-accent/10 flex items-center justify-center mx-auto mb-4">
                     <UtensilsCrossed className="h-8 w-8 text-orange-600" />
@@ -104,7 +104,7 @@ export default function HomePage() {
                   </p>
                 </CardContent>
               </Card>
-              <Card className="text-center border-0 shadow-md hover:shadow-lg transition-shadow">
+              <Card className="text-center border-0 shadow-md hover:shadow-lg transition-all duration-300 hover:-translate-y-1 animate-fade-in-up opacity-0" style={{ animationDelay: '0.3s', animationFillMode: 'forwards' }}>
                 <CardContent className="pt-8 pb-6">
                   <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-green-100 to-green-50 dark:from-green-900/30 dark:to-green-900/10 flex items-center justify-center mx-auto mb-4">
                     <CheckCircle className="h-8 w-8 text-green-600 dark:text-green-400" />
