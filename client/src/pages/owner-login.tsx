@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useLocation, Link } from "wouter";
+import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,7 +13,6 @@ export default function OwnerLoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [, setLocation] = useLocation();
   const { login } = useAuth();
   const { toast } = useToast();
 
@@ -36,7 +35,8 @@ export default function OwnerLoginPage() {
         title: "Welcome, Owner!",
         description: "You have successfully logged in to the dashboard.",
       });
-      setLocation("/dashboard");
+      // Use window.location for reliable redirect
+      window.location.href = "/dashboard";
     } catch (error: any) {
       toast({
         title: "Login Failed",
