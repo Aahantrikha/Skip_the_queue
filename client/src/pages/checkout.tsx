@@ -220,21 +220,22 @@ export default function CheckoutPage({ tableNumber }: CheckoutPageProps) {
   }
 
   return (
-    <div className="min-h-screen pb-6">
-      <header className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b">
-        <div className="container mx-auto px-4 py-3">
+    <div className="min-h-screen pb-6 bg-background">
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-primary via-orange-500 to-secondary shadow-lg">
+        <div className="px-4 py-4">
           <div className="flex items-center gap-3">
             <Button
               size="icon"
               variant="ghost"
               onClick={() => setLocation(`/menu/${tableNumber}`)}
+              className="text-white rounded-xl"
               data-testid="button-back"
             >
               <ArrowLeft className="h-5 w-5" />
             </Button>
             <div>
-              <h1 className="font-bold text-lg">Checkout</h1>
-              <p className="text-xs text-muted-foreground">Table {tableNumber}</p>
+              <h1 className="font-bold text-lg text-white">Checkout</h1>
+              <p className="text-xs text-white/80">Table {tableNumber}</p>
             </div>
           </div>
         </div>
@@ -304,11 +305,11 @@ export default function CheckoutPage({ tableNumber }: CheckoutPageProps) {
                     <Button
                       size="icon"
                       variant="ghost"
-                      className="h-8 w-8 ml-auto text-destructive hover:text-destructive"
+                      className="ml-auto"
                       onClick={() => removeItem(item.menuItem.id)}
                       data-testid={`button-remove-${item.menuItem.id}`}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
                   </div>
                 </div>

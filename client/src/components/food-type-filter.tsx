@@ -1,7 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import type { FoodFilter } from "@shared/schema";
-import { Leaf, Drumstick } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 interface FoodTypeFilterProps {
   activeFilter: FoodFilter;
@@ -51,21 +50,44 @@ export function FoodTypeFilter({
   );
 }
 
-// Veg/Non-Veg badge component
-export function FoodTypeBadge({ type }: { type: string }) {
+interface FoodTypeBadgeProps {
+  type: string;
+  size?: "sm" | "md";
+}
+
+export function FoodTypeBadge({ type, size = "md" }: FoodTypeBadgeProps) {
+  const sizeClasses = size === "sm" 
+    ? { box: "w-3.5 h-3.5", dot: "w-1.5 h-1.5", triangle: "border-l-[4px] border-r-[4px] border-b-[6px]" }
+    : { box: "w-4 h-4", dot: "w-2 h-2", triangle: "border-l-[5px] border-r-[5px] border-b-[8px]" };
+  
   if (type === "veg") {
     return (
-      <div className="flex items-center gap-1" data-testid="badge-veg">
-        <span className="w-4 h-4 rounded-sm border-2 border-green-600 flex items-center justify-center">
-          <span className="w-2 h-2 rounded-full bg-green-600" />
+      <div 
+        className="flex items-center gap-1 bg-white dark:bg-card rounded p-0.5 shadow-sm" 
+        data-testid="badge-veg"
+      >
+        <span className={cn(
+          "rounded-sm border-2 border-green-600 flex items-center justify-center",
+          sizeClasses.box
+        )}>
+          <span className={cn("rounded-full bg-green-600", sizeClasses.dot)} />
         </span>
       </div>
     );
   }
   return (
-    <div className="flex items-center gap-1" data-testid="badge-nonveg">
-      <span className="w-4 h-4 rounded-sm border-2 border-red-600 flex items-center justify-center">
-        <span className="w-0 h-0 border-l-[5px] border-r-[5px] border-b-[8px] border-l-transparent border-r-transparent border-b-red-600" />
+    <div 
+      className="flex items-center gap-1 bg-white dark:bg-card rounded p-0.5 shadow-sm" 
+      data-testid="badge-nonveg"
+    >
+      <span className={cn(
+        "rounded-sm border-2 border-red-600 flex items-center justify-center",
+        sizeClasses.box
+      )}>
+        <span className={cn(
+          "w-0 h-0 border-l-transparent border-r-transparent border-b-red-600",
+          sizeClasses.triangle
+        )} />
       </span>
     </div>
   );

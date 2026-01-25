@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth-context";
 import type { MenuItem, Category, FoodFilter } from "@shared/schema";
-import { UtensilsCrossed, User, LogOut, Search } from "lucide-react";
+import { UtensilsCrossed, User, LogOut, Search, MapPin } from "lucide-react";
 
 interface MenuPageProps {
   tableNumber?: number;
@@ -57,29 +57,34 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
   }
 
   return (
-    <div className="min-h-screen pb-20 bg-background">
-      <header className="sticky top-0 z-40 bg-primary">
-        <div className="container mx-auto px-4 py-3">
+    <div className="min-h-screen pb-24 bg-background">
+      <header className="sticky top-0 z-40 bg-gradient-to-br from-primary via-orange-500 to-secondary shadow-lg">
+        <div className="px-4 py-4">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
-                <UtensilsCrossed className="h-5 w-5 text-white" />
+              <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center shadow-lg">
+                <UtensilsCrossed className="h-6 w-6 text-white" />
               </div>
               <div>
-                <h1 className="font-bold text-lg leading-tight text-white">Skip the Queue</h1>
-                <p className="text-xs text-white/70">
-                  Table {tableNumber}
-                </p>
+                <h1 className="font-bold text-lg leading-tight text-white tracking-tight">
+                  Skip the Queue
+                </h1>
+                <div className="flex items-center gap-1 text-white/80">
+                  <MapPin className="h-3 w-3" />
+                  <span className="text-xs font-medium">
+                    Table {tableNumber}
+                  </span>
+                </div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               {user ? (
                 <Button
                   size="icon"
                   variant="ghost"
                   onClick={logout}
                   title={`Logged in as ${user.name}`}
-                  className="text-white hover:bg-white/20"
+                  className="text-white rounded-xl"
                   data-testid="button-logout"
                 >
                   <LogOut className="h-5 w-5" />
@@ -89,7 +94,7 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
                   size="icon"
                   variant="ghost"
                   onClick={() => setLocation("/login")}
-                  className="text-white hover:bg-white/20"
+                  className="text-white rounded-xl"
                   data-testid="button-login"
                 >
                   <User className="h-5 w-5" />
@@ -100,7 +105,7 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
             </div>
           </div>
           
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <SearchBar 
               value={searchQuery}
               onChange={setSearchQuery}
@@ -110,50 +115,48 @@ export default function MenuPage({ tableNumber: initialTable }: MenuPageProps) {
           </div>
         </div>
         
-        <div className="container mx-auto px-4 pb-4">
+        <div className="px-4 pb-4">
           <PromoBanner />
         </div>
       </header>
 
-      <div className="sticky top-[220px] z-30 bg-background border-b">
-        <div className="container mx-auto px-4 py-3">
-          <div className="flex items-center gap-3">
-            <CategoryTabs
-              activeCategory={activeCategory}
-              onCategoryChange={setActiveCategory}
-            />
-          </div>
+      <div className="sticky top-[232px] z-30 bg-background/95 backdrop-blur-md border-b shadow-sm">
+        <div className="px-4 py-3">
+          <CategoryTabs
+            activeCategory={activeCategory}
+            onCategoryChange={setActiveCategory}
+          />
         </div>
       </div>
 
-      <main className="container mx-auto px-4 py-6">
+      <main className="px-4 py-4">
         {searchQuery && (
           <p className="text-sm text-muted-foreground mb-4">
-            Showing results for "<span className="font-medium">{searchQuery}</span>"
+            Showing results for "<span className="font-medium text-foreground">{searchQuery}</span>"
           </p>
         )}
         
         {isLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="space-y-3">
-                <Skeleton className="aspect-[4/3] w-full rounded-lg" />
-                <div className="space-y-2 p-4">
+              <div key={i} className="bg-card rounded-xl overflow-hidden">
+                <Skeleton className="aspect-[16/10] w-full" />
+                <div className="p-3 space-y-2">
                   <Skeleton className="h-4 w-3/4" />
                   <Skeleton className="h-3 w-full" />
-                  <Skeleton className="h-3 w-1/2" />
+                  <Skeleton className="h-4 w-1/3" />
                 </div>
               </div>
             ))}
           </div>
         ) : filteredItems && filteredItems.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
             {filteredItems.map((item) => (
               <MenuItemCard key={item.id} item={item} />
             ))}
           </div>
         ) : (
-          <div className="text-center py-12">
+          <div className="text-center py-16">
             <div className="w-20 h-20 mx-auto rounded-full bg-muted flex items-center justify-center mb-4">
               {searchQuery ? (
                 <Search className="h-10 w-10 text-muted-foreground" />

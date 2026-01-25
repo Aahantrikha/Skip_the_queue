@@ -10,6 +10,7 @@ export function ThemeToggle() {
       size="icon"
       variant="ghost"
       onClick={toggleTheme}
+      className="text-white rounded-xl"
       data-testid="button-theme-toggle"
     >
       {theme === "light" ? (

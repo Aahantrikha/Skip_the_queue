@@ -516,12 +516,11 @@ export default function DashboardPage() {
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="text-destructive hover:text-destructive"
                           onClick={() => deleteTableMutation.mutate(table.id)}
                           disabled={deleteTableMutation.isPending}
                           data-testid={`button-delete-table-${table.id}`}
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>
                     </CardContent>
