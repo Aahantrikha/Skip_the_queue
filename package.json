@@ -9,7 +9,9 @@
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
     "db:push": "drizzle-kit push",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "db:bootstrap-owner": "node scripts/bootstrap-owner.mjs",
+    "test:bootstrap-owner": "node --test scripts/bootstrap-owner.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
