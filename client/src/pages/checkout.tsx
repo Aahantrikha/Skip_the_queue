@@ -26,6 +26,7 @@ declare global {
 }
 
 export default function CheckoutPage({ tableNumber }: CheckoutPageProps) {
+  const onlinePaymentsEnabled = import.meta.env.VITE_ENABLE_ONLINE_PAYMENTS === "true";
   const [, setLocation] = useLocation();
   const { items, updateQuantity, removeItem, getTotal, clearCart, getItemCount } = useCart();
   const { user, isAuthenticated } = useAuth();
@@ -332,7 +333,7 @@ export default function CheckoutPage({ tableNumber }: CheckoutPageProps) {
               onValueChange={(value) => setPaymentMode(value as PaymentMode)}
               className="space-y-3"
             >
-              <div className="flex items-center space-x-3 p-4 border rounded-lg hover:bg-muted/50 cursor-pointer">
+              {onlinePaymentsEnabled && <div className="flex items-center space-x-3 p-4 border rounded-lg hover:bg-muted/50 cursor-pointer">
                 <RadioGroupItem value="online" id="online" data-testid="radio-online" />
                 <Label htmlFor="online" className="flex-1 flex items-center gap-3 cursor-pointer">
                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
@@ -343,7 +344,7 @@ export default function CheckoutPage({ tableNumber }: CheckoutPageProps) {
                     <p className="text-xs text-muted-foreground">UPI, Debit Card, Credit Card</p>
                   </div>
                 </Label>
-              </div>
+              </div>}
               <div className="flex items-center space-x-3 p-4 border rounded-lg hover:bg-muted/50 cursor-pointer">
                 <RadioGroupItem value="cash" id="cash" data-testid="radio-cash" />
                 <Label htmlFor="cash" className="flex-1 flex items-center gap-3 cursor-pointer">

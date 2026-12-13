@@ -4,11 +4,16 @@ import { storage } from "./storage";
 import { insertOrderSchema, orderStatusSchema, insertUserSchema, loginSchema, paymentStatusSchema, insertMenuItemSchema, foodTypeSchema } from "@shared/schema";
 import { z } from "zod";
 import QRCode from "qrcode";
-import { randomUUID } from "crypto";
+import { randomUUID, createHmac, timingSafeEqual } from "crypto";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.SESSION_SECRET || "skip-the-queue-secret-key";
+function requireSessionSecret(): string {
+  const secret = process.env.SESSION_SECRET;
+  if (!secret || secret.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters");
+  return secret;
+}
+const JWT_SECRET = requireSessionSecret();
 
 // Extend Express Request to include user
 declare global {
@@ -29,7 +34,9 @@ const authMiddleware = async (req: Request, res: Response, next: NextFunction) =
   const token = authHeader.split(" ")[1];
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as { id: number; email: string; name: string; role: string };
-    req.user = decoded;
+    const user = await storage.getUser(decoded.id);
+    if (!user) return res.status(401).json({ error: "Invalid token" });
+    req.user = { id: user.id, email: user.email, name: user.name, role: user.role };
     next();
   } catch (error) {
     return res.status(401).json({ error: "Invalid token" });
@@ -61,10 +68,11 @@ const ownerMiddleware = async (req: Request, res: Response, next: NextFunction) 
   const token = authHeader.split(" ")[1];
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as { id: number; email: string; name: string; role: string };
-    if (decoded.role !== "owner" && decoded.role !== "admin") {
+    const user = await storage.getUser(decoded.id);
+    if (!user || (user.role !== "owner" && user.role !== "admin")) {
       return res.status(403).json({ error: "Access denied. Owner privileges required." });
     }
-    req.user = decoded;
+    req.user = { id: user.id, email: user.email, name: user.name, role: user.role };
     next();
   } catch (error) {
     return res.status(401).json({ error: "Invalid token" });
@@ -77,7 +85,6 @@ export async function registerRoutes(
 ): Promise<Server> {
   // Initialize database with seed data
   await storage.seedMenuItems();
-  await storage.seedOwnerAccount();
 
   // ============ AUTH ROUTES ============
 
@@ -183,7 +190,7 @@ export async function registerRoutes(
 
   app.get("/api/menu/:id", async (req, res) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid menu item ID" });
       }
@@ -225,7 +232,7 @@ export async function registerRoutes(
   // Update menu item (owner only)
   app.patch("/api/menu/:id", ownerMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid menu item ID" });
       }
@@ -258,7 +265,7 @@ export async function registerRoutes(
   // Delete menu item (owner only)
   app.delete("/api/menu/:id", ownerMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid menu item ID" });
       }
@@ -285,15 +292,18 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/orders/:id", async (req, res) => {
+  app.get("/api/orders/:id", authMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid order ID" });
       }
       const order = await storage.getOrder(id);
       if (!order) {
         return res.status(404).json({ error: "Order not found" });
+      }
+      if (order.userId !== req.user?.id && req.user?.role !== "owner" && req.user?.role !== "admin") {
+        return res.status(403).json({ error: "Access denied" });
       }
       res.json(order);
     } catch (error) {
@@ -305,10 +315,22 @@ export async function registerRoutes(
   app.post("/api/orders", authMiddleware, async (req, res) => {
     try {
       const validatedData = insertOrderSchema.parse(req.body);
+      if (validatedData.paymentMode === "online" && (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET)) {
+        return res.status(503).json({ error: "Online payment is unavailable" });
+      }
+      const table = await storage.getTableByNumber(validatedData.tableNumber);
+      if (!table?.active) return res.status(400).json({ error: "Invalid table" });
+      const items = [];
+      for (const item of validatedData.items) {
+        const menuItem = await storage.getMenuItem(item.menuItemId);
+        if (!menuItem?.available) return res.status(400).json({ error: "Unavailable menu item" });
+        items.push({ menuItemId: menuItem.id, name: menuItem.name, price: menuItem.price, quantity: item.quantity, type: menuItem.type as "veg" | "nonveg" });
+      }
       
       // Add user info to order
       const order = await storage.createOrder({
         ...validatedData,
+        items,
         userId: req.user?.id,
         customerName: req.user?.name,
         customerEmail: req.user?.email,
@@ -326,7 +348,7 @@ export async function registerRoutes(
   // Update order status (owner only)
   app.patch("/api/orders/:id", ownerMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid order ID" });
       }
@@ -348,7 +370,7 @@ export async function registerRoutes(
   // Update order payment status (owner only)
   app.patch("/api/orders/:id/payment", ownerMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid order ID" });
       }
@@ -375,20 +397,13 @@ export async function registerRoutes(
   // Create Razorpay order
   app.post("/api/payment/create-order", authMiddleware, async (req, res) => {
     try {
-      const { amount, orderId } = req.body;
-      
       if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
-        // Return mock order for development/demo
-        const mockOrderId = `order_${Date.now()}`;
-        if (orderId) {
-          await storage.updateOrderRazorpayId(orderId, mockOrderId);
-        }
-        return res.json({
-          id: mockOrderId,
-          amount: amount * 100,
-          currency: "INR",
-          key: process.env.RAZORPAY_KEY_ID || "rzp_test_demo",
-        });
+        return res.status(503).json({ error: "Online payment is unavailable" });
+      }
+      const orderId = Number(req.body.orderId);
+      const order = Number.isInteger(orderId) ? await storage.getOrder(orderId) : undefined;
+      if (!order || order.userId !== req.user?.id || order.paymentMode !== "online" || order.paymentStatus === "paid") {
+        return res.status(403).json({ error: "Invalid order" });
       }
 
       const Razorpay = require("razorpay");
@@ -398,7 +413,7 @@ export async function registerRoutes(
       });
 
       const options = {
-        amount: amount * 100, // Razorpay expects amount in paise
+        amount: Math.round(order.total * 100), // Razorpay expects amount in paise
         currency: "INR",
         receipt: `order_${orderId}_${Date.now()}`,
       };
@@ -406,9 +421,7 @@ export async function registerRoutes(
       const razorpayOrder = await razorpay.orders.create(options);
       
       // Update order with Razorpay order ID
-      if (orderId) {
-        await storage.updateOrderRazorpayId(orderId, razorpayOrder.id);
-      }
+      await storage.updateOrderRazorpayId(orderId, razorpayOrder.id);
 
       res.json({
         id: razorpayOrder.id,
@@ -423,25 +436,29 @@ export async function registerRoutes(
   });
 
   // Verify Razorpay payment
-  app.post("/api/payment/verify", async (req, res) => {
+  app.post("/api/payment/verify", authMiddleware, async (req, res) => {
     try {
+      if (!process.env.RAZORPAY_KEY_SECRET) {
+        return res.status(503).json({ error: "Online payment is unavailable" });
+      }
       const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
-
-      // In production, verify signature using Razorpay's utility
-      if (process.env.RAZORPAY_KEY_SECRET) {
-        const crypto = require("crypto");
-        const expectedSignature = crypto
-          .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-          .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-          .digest("hex");
-
-        if (expectedSignature !== razorpay_signature) {
-          return res.status(400).json({ error: "Invalid payment signature" });
-        }
+      const id = Number(orderId);
+      const existing = Number.isInteger(id) ? await storage.getOrder(id) : undefined;
+      if (!existing || existing.userId !== req.user?.id || existing.razorpayOrderId !== razorpay_order_id || existing.paymentMode !== "online") {
+        return res.status(403).json({ error: "Invalid order" });
+      }
+      if (typeof razorpay_payment_id !== "string" || typeof razorpay_signature !== "string") {
+        return res.status(400).json({ error: "Invalid payment details" });
+      }
+      const expected = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+        .update(`${razorpay_order_id}|${razorpay_payment_id}`).digest();
+      const received = Buffer.from(razorpay_signature, "hex");
+      if (received.length !== expected.length || !timingSafeEqual(expected, received)) {
+        return res.status(400).json({ error: "Invalid payment signature" });
       }
 
       // Update order payment status
-      const order = await storage.updateOrderPayment(orderId, "paid", razorpay_payment_id);
+      const order = await storage.updateOrderPayment(id, "paid", razorpay_payment_id);
       if (!order) {
         return res.status(404).json({ error: "Order not found" });
       }
@@ -466,7 +483,7 @@ export async function registerRoutes(
 
   app.get("/api/tables/:id", async (req, res) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid table ID" });
       }
@@ -522,7 +539,7 @@ export async function registerRoutes(
   // Delete table (owner only)
   app.delete("/api/tables/:id", ownerMiddleware, async (req, res) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid table ID" });
       }
@@ -538,7 +555,7 @@ export async function registerRoutes(
 
   app.get("/api/tables/:id/qrcode", async (req, res) => {
     try {
-      const id = parseInt(req.params.id, 10);
+      const id = parseInt(String(req.params.id), 10);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid table ID" });
       }

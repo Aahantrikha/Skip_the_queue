@@ -16,7 +16,6 @@ import {
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
-import bcrypt from "bcrypt";
 
 export interface IStorage {
   // Users
@@ -50,8 +49,6 @@ export interface IStorage {
 
   // Seeding
   seedMenuItems(): Promise<void>;
-  seedOwnerAccount(): Promise<void>;
-  createOwnerUser(user: InsertUser & { role: string }): Promise<User>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -71,15 +68,6 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async createOwnerUser(user: InsertUser & { role: string }): Promise<User> {
-    const [created] = await db.insert(users).values({
-      name: user.name,
-      email: user.email,
-      password: user.password,
-      role: user.role,
-    }).returning();
-    return created;
-  }
 
   // Menu Items
   async getMenuItems(): Promise<MenuItem[]> {
@@ -350,25 +338,6 @@ export class DatabaseStorage implements IStorage {
     await db.insert(menuItems).values(sampleItems);
   }
 
-  async seedOwnerAccount(): Promise<void> {
-    // Check if owner account already exists
-    const existingOwner = await this.getUserByEmail("owner@skipthequeue.com");
-    if (existingOwner) {
-      return; // Owner already exists
-    }
-
-    // Create default owner account with bcrypt hashed password
-    const hashedPassword = await bcrypt.hash("owner123", 10);
-    
-    await this.createOwnerUser({
-      name: "Restaurant Owner",
-      email: "owner@skipthequeue.com",
-      password: hashedPassword,
-      role: "owner",
-    });
-    
-    console.log("Default owner account created: owner@skipthequeue.com / owner123");
-  }
 }
 
 export const storage = new DatabaseStorage();
