@@ -120,7 +120,7 @@ export async function registerRoutes(
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Invalid signup data", details: error.errors });
+        return res.status(400).json({ error: "Invalid signup data", details: error.issues });
       }
       console.error("Signup error:", error);
       res.status(500).json({ error: "Failed to create account" });
@@ -155,7 +155,7 @@ export async function registerRoutes(
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Invalid login data", details: error.errors });
+        return res.status(400).json({ error: "Invalid login data", details: error.issues });
       }
       res.status(500).json({ error: "Login failed" });
     }
@@ -218,7 +218,7 @@ export async function registerRoutes(
       if (!validationResult.success) {
         return res.status(400).json({ 
           error: "Validation failed", 
-          details: validationResult.error.errors.map(e => e.message).join(", ")
+          details: validationResult.error.issues.map(e => e.message).join(", ")
         });
       }
       
@@ -248,7 +248,7 @@ export async function registerRoutes(
       if (!validationResult.success) {
         return res.status(400).json({ 
           error: "Validation failed", 
-          details: validationResult.error.errors.map(e => e.message).join(", ")
+          details: validationResult.error.issues.map(e => e.message).join(", ")
         });
       }
       
@@ -339,7 +339,7 @@ export async function registerRoutes(
       res.status(201).json(order);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Invalid order data", details: error.errors });
+        return res.status(400).json({ error: "Invalid order data", details: error.issues });
       }
       res.status(500).json({ error: "Failed to create order" });
     }
@@ -361,7 +361,7 @@ export async function registerRoutes(
       res.json(order);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Invalid status", details: error.errors });
+        return res.status(400).json({ error: "Invalid status", details: error.issues });
       }
       res.status(500).json({ error: "Failed to update order" });
     }
@@ -386,7 +386,7 @@ export async function registerRoutes(
       res.json(order);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Invalid payment data", details: error.errors });
+        return res.status(400).json({ error: "Invalid payment data", details: error.issues });
       }
       res.status(500).json({ error: "Failed to update payment" });
     }
@@ -530,7 +530,7 @@ export async function registerRoutes(
       res.status(201).json(table);
     } catch (error) {
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Invalid table data", details: error.errors });
+        return res.status(400).json({ error: "Invalid table data", details: error.issues });
       }
       res.status(500).json({ error: "Failed to create table" });
     }
@@ -589,3 +589,4 @@ export async function registerRoutes(
 
   return httpServer;
 }
+
