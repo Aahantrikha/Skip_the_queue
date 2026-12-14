@@ -1,6 +1,7 @@
 services:
   - type: web
     name: aahan-skip-the-queue
+    region: singapore
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build
